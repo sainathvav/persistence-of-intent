@@ -1,0 +1,9 @@
+# LaTeX build files (main.pdf is kept so the draft can be read without building)
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz

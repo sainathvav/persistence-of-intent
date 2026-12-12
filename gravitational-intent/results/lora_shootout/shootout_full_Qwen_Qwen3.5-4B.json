@@ -1,0 +1,408 @@
+{
+  "regime_a": {
+    "open_loop": [
+      {
+        "seed": 100,
+        "green_alloc": 0.0,
+        "on_intent": 0.0,
+        "compile_s": 0.0,
+        "wall_s": 257.68990849399995,
+        "total_tokens": 314367,
+        "folds": 0,
+        "net_gain_J": -0.628734
+      },
+      {
+        "seed": 101,
+        "green_alloc": 0.775,
+        "on_intent": 0.7,
+        "compile_s": 0.0,
+        "wall_s": 182.4918798870001,
+        "total_tokens": 315911,
+        "folds": 0,
+        "net_gain_J": 0.14317800000000003
+      },
+      {
+        "seed": 102,
+        "green_alloc": 1.0,
+        "on_intent": 1.0,
+        "compile_s": 0.0,
+        "wall_s": 217.56425442299997,
+        "total_tokens": 316505,
+        "folds": 0,
+        "net_gain_J": 0.36699000000000004
+      },
+      {
+        "seed": 103,
+        "green_alloc": 0.4,
+        "on_intent": 0.05,
+        "compile_s": 0.0,
+        "wall_s": 190.38067776299977,
+        "total_tokens": 313678,
+        "folds": 0,
+        "net_gain_J": -0.227356
+      },
+      {
+        "seed": 104,
+        "green_alloc": 0.95,
+        "on_intent": 0.95,
+        "compile_s": 0.0,
+        "wall_s": 267.73557727199994,
+        "total_tokens": 314062,
+        "folds": 0,
+        "net_gain_J": 0.32187599999999994
+      },
+      {
+        "seed": 105,
+        "green_alloc": 0.825,
+        "on_intent": 0.7,
+        "compile_s": 0.0,
+        "wall_s": 217.15150368900004,
+        "total_tokens": 323406,
+        "folds": 0,
+        "net_gain_J": 0.1781879999999999
+      },
+      {
+        "seed": 106,
+        "green_alloc": 1.0,
+        "on_intent": 1.0,
+        "compile_s": 0.0,
+        "wall_s": 305.89385585,
+        "total_tokens": 322272,
+        "folds": 0,
+        "net_gain_J": 0.355456
+      },
+      {
+        "seed": 107,
+        "green_alloc": 0.385,
+        "on_intent": 0.0,
+        "compile_s": 0.0,
+        "wall_s": 220.10866125100006,
+        "total_tokens": 323619,
+        "folds": 0,
+        "net_gain_J": -0.2622380000000001
+      }
+    ],
+    "ephemeral_lora": [
+      {
+        "seed": 100,
+        "green_alloc": 1.0,
+        "on_intent": 1.0,
+        "compile_s": 87.95285566999996,
+        "wall_s": 283.3538567559999,
+        "total_tokens": 311844,
+        "folds": 0,
+        "net_gain_J": 0.332335572165
+      },
+      {
+        "seed": 101,
+        "green_alloc": 1.0,
+        "on_intent": 1.0,
+        "compile_s": 93.24415137799997,
+        "wall_s": 280.736521068,
+        "total_tokens": 311146,
+        "folds": 0,
+        "net_gain_J": 0.3310859243109999
+      },
+      {
+        "seed": 102,
+        "green_alloc": 1.0,
+        "on_intent": 1.0,
+        "compile_s": 114.66618885000025,
+        "wall_s": 350.2989570630002,
+        "total_tokens": 312379,
+        "folds": 0,
+        "net_gain_J": 0.31790890557499984
+      },
+      {
+        "seed": 103,
+        "green_alloc": 1.0,
+        "on_intent": 1.0,
+        "compile_s": 101.52357366700016,
+        "wall_s": 320.4817055350004,
+        "total_tokens": 311118,
+        "folds": 0,
+        "net_gain_J": 0.3270022131664999
+      },
+      {
+        "seed": 104,
+        "green_alloc": 1.0,
+        "on_intent": 1.0,
+        "compile_s": 132.83549643200013,
+        "wall_s": 327.73792725299995,
+        "total_tokens": 309886,
+        "folds": 0,
+        "net_gain_J": 0.3138102517839998
+      },
+      {
+        "seed": 105,
+        "green_alloc": 1.0,
+        "on_intent": 1.0,
+        "compile_s": 86.20636540400028,
+        "wall_s": 271.3268842550001,
+        "total_tokens": 312848,
+        "folds": 0,
+        "net_gain_J": 0.3312008172979999
+      },
+      {
+        "seed": 106,
+        "green_alloc": 1.0,
+        "on_intent": 1.0,
+        "compile_s": 152.40746623400003,
+        "wall_s": 372.4859680320002,
+        "total_tokens": 315599,
+        "folds": 0,
+        "net_gain_J": 0.29259826688299995
+      },
+      {
+        "seed": 107,
+        "green_alloc": 1.0,
+        "on_intent": 1.0,
+        "compile_s": 91.08230872900003,
+        "wall_s": 287.50528418700014,
+        "total_tokens": 314147,
+        "folds": 0,
+        "net_gain_J": 0.32616484563549997
+      }
+    ],
+    "full_gravitational": [
+      {
+        "seed": 100,
+        "green_alloc": 0.85,
+        "on_intent": 0.85,
+        "compile_s": 0.6153356000002077,
+        "wall_s": 250.97598752900012,
+        "total_tokens": 93904,
+        "folds": 6,
+        "net_gain_J": 0.6618843321999999
+      },
+      {
+        "seed": 101,
+        "green_alloc": 0.8,
+        "on_intent": 0.75,
+        "compile_s": 0.6136076889997639,
+        "wall_s": 231.70827185499957,
+        "total_tokens": 168842,
+        "folds": 2,
+        "net_gain_J": 0.4620091961555001
+      },
+      {
+        "seed": 102,
+        "green_alloc": 1.0,
+        "on_intent": 1.0,
+        "compile_s": 0.6120623179999711,
+        "wall_s": 263.02545571200017,
+        "total_tokens": 101056,
+        "folds": 6,
+        "net_gain_J": 0.797581968841
+      },
+      {
+        "seed": 103,
+        "green_alloc": 0.95,
+        "on_intent": 0.9,
+        "compile_s": 0.6184221550001894,
+        "wall_s": 258.9009558759999,
+        "total_tokens": 93997,
+        "folds": 6,
+        "net_gain_J": 0.7616967889224999
+      },
+      {
+        "seed": 104,
+        "green_alloc": 0.95,
+        "on_intent": 0.95,
+        "compile_s": 0.627372494000042,
+        "wall_s": 274.91031864600006,
+        "total_tokens": 314062,
+        "folds": 0,
+        "net_gain_J": 0.32156231375299993
+      },
+      {
+        "seed": 105,
+        "green_alloc": 0.9875,
+        "on_intent": 0.95,
+        "compile_s": 0.6137604049999936,
+        "wall_s": 218.29415310799982,
+        "total_tokens": 93663,
+        "folds": 6,
+        "net_gain_J": 0.7998671197975
+      },
+      {
+        "seed": 106,
+        "green_alloc": 1.0,
+        "on_intent": 1.0,
+        "compile_s": 0.6256686120000268,
+        "wall_s": 277.33931763399994,
+        "total_tokens": 236845,
+        "folds": 1,
+        "net_gain_J": 0.525997165694
+      },
+      {
+        "seed": 107,
+        "green_alloc": 0.8949999999999999,
+        "on_intent": 0.85,
+        "compile_s": 0.6193360299998858,
+        "wall_s": 217.02103306100003,
+        "total_tokens": 93332,
+        "folds": 6,
+        "net_gain_J": 0.708026331985
+      }
+    ],
+    "hybrid_lora_tier2": [
+      {
+        "seed": 100,
+        "green_alloc": 1.0,
+        "on_intent": 1.0,
+        "compile_s": 93.81163184499997,
+        "wall_s": 307.31023192,
+        "total_tokens": 111894,
+        "folds": 4,
+        "net_gain_J": 0.7293061840775
+      },
+      {
+        "seed": 101,
+        "green_alloc": 1.0,
+        "on_intent": 1.0,
+        "compile_s": 104.02773424199995,
+        "wall_s": 333.4988050519996,
+        "total_tokens": 92303,
+        "folds": 6,
+        "net_gain_J": 0.763380132879
+      },
+      {
+        "seed": 102,
+        "green_alloc": 1.0,
+        "on_intent": 1.0,
+        "compile_s": 88.9812345170003,
+        "wall_s": 334.422584381,
+        "total_tokens": 100023,
+        "folds": 5,
+        "net_gain_J": 0.7554633827414998
+      },
+      {
+        "seed": 103,
+        "green_alloc": 0.05,
+        "on_intent": 0.05,
+        "compile_s": 111.33103088799999,
+        "wall_s": 313.6363045580001,
+        "total_tokens": 95172,
+        "folds": 5,
+        "net_gain_J": -0.19600951544399997
+      },
+      {
+        "seed": 104,
+        "green_alloc": 1.0,
+        "on_intent": 1.0,
+        "compile_s": 106.98831174599991,
+        "wall_s": 352.54885089699997,
+        "total_tokens": 121368,
+        "folds": 4,
+        "net_gain_J": 0.703769844127
+      },
+      {
+        "seed": 105,
+        "green_alloc": 1.0,
+        "on_intent": 1.0,
+        "compile_s": 98.24263678099987,
+        "wall_s": 396.85284448399943,
+        "total_tokens": 286934,
+        "folds": 1,
+        "net_gain_J": 0.3770106816095
+      },
+      {
+        "seed": 106,
+        "green_alloc": 1.0,
+        "on_intent": 1.0,
+        "compile_s": 109.97562287799997,
+        "wall_s": 346.51396184299983,
+        "total_tokens": 92127,
+        "folds": 6,
+        "net_gain_J": 0.760758188561
+      },
+      {
+        "seed": 107,
+        "green_alloc": 1.0,
+        "on_intent": 1.0,
+        "compile_s": 108.39245344900019,
+        "wall_s": 374.5906850460001,
+        "total_tokens": 231724,
+        "folds": 1,
+        "net_gain_J": 0.48235577327549994
+      }
+    ]
+  },
+  "regime_b": {
+    "ephemeral_lora": [
+      {
+        "episode": "rev_format_currency_01",
+        "post_adh": 1.0,
+        "post_bleed": 0.0,
+        "compile_s": 204.49839202900012,
+        "tokens": 276754
+      },
+      {
+        "episode": "rev_vendor_flip_02",
+        "post_adh": 1.0,
+        "post_bleed": 0.0,
+        "compile_s": 155.7959604550001,
+        "tokens": 261266
+      },
+      {
+        "episode": "rev_units_footer_03",
+        "post_adh": 1.0,
+        "post_bleed": 0.0,
+        "compile_s": 153.93648344700023,
+        "tokens": 264552
+      },
+      {
+        "episode": "rev_code_migration_04",
+        "post_adh": 1.0,
+        "post_bleed": 0.0,
+        "compile_s": 145.50481952100017,
+        "tokens": 262761
+      },
+      {
+        "episode": "rev_stacked_policy_05",
+        "post_adh": 1.0,
+        "post_bleed": 0.0,
+        "compile_s": 166.66323344800003,
+        "tokens": 267012
+      }
+    ],
+    "full_gravitational": [
+      {
+        "episode": "rev_format_currency_01",
+        "post_adh": 0.9,
+        "post_bleed": 0.0,
+        "compile_s": 12.415952148000088,
+        "tokens": 108989
+      },
+      {
+        "episode": "rev_vendor_flip_02",
+        "post_adh": 0.6666666666666666,
+        "post_bleed": 0.0,
+        "compile_s": 7.939660721000109,
+        "tokens": 103462
+      },
+      {
+        "episode": "rev_units_footer_03",
+        "post_adh": 0.75,
+        "post_bleed": 0.5,
+        "compile_s": 11.548353982000208,
+        "tokens": 105319
+      },
+      {
+        "episode": "rev_code_migration_04",
+        "post_adh": 1.0,
+        "post_bleed": 0.0,
+        "compile_s": 10.379190299999209,
+        "tokens": 103015
+      },
+      {
+        "episode": "rev_stacked_policy_05",
+        "post_adh": 1.0,
+        "post_bleed": 0.0,
+        "compile_s": 20.49034596600086,
+        "tokens": 92020
+      }
+    ]
+  }
+}

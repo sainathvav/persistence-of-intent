@@ -1,0 +1,80 @@
+\subsection{Gravitational Intent (ongoing work)}
+\label{sec:gravitational}
+
+The controls above need a cheap checker for every rule and assume that the rules stay fixed. Long-horizon agents that
+trade or plan often break both assumptions: they read long, noisy logs, face steady pressure against their mandate,
+and may have their rules revised mid-session. For this setting we are developing \emph{Gravitational Intent}, a
+controller that works inside the model without changing its weights (\cref{app:gi} gives the equations).
+
+\paragraph{Why the top-up fails.} A fixed nudge applied before every reply disturbs the model even
+when it is on track. The top-up of \cref{sec:control-open} cost 26 points of unit tests, and constant activation
+steering \citep{rimsky2024caa,stolfo2025steering} does worse than no control on the task below. Adding a vector to the
+activations also changes the attention keys that later turns read from the cache, by 14 to 16\% on Qwen3.5-4B, which
+damages exact recall.
+
+\paragraph{Ideas we are trying.} The controller combines four parts.
+\begin{itemize}[leftmargin=1.2em]
+  \item \textbf{An intent direction and a trusted ledger.} A ledger, updated only from the user's own messages, keeps
+  the active and revoked rules. The intent direction is the average change in activations that the active rules cause
+  over a dozen neutral continuations. The directions of revoked rules are removed, so restoring intent does not bring
+  them back.
+  \item \textbf{A drift monitor} tracks, at no extra cost during decoding, how well the attention layers' activations
+  line up with the intent direction compared with the first turn.
+  \item \textbf{Steering that stays off while the agent is on track.} Above a drift threshold, the controller turns the
+  activations toward the intent only in directions that the next layer's key projection ignores, so the cached
+  attention keys stay the same.
+  \item \textbf{Folding the context.} A slower detector adds up drift, steering effort and signs of revoked rules over
+  turns. When it fires, or when the user revises a rule, the stale history is replaced by a few neutral summary bullets
+  and the active rules are restated.
+\end{itemize}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.66\textwidth]{figures/fig_gi_portfolio.png}
+  \caption{\textbf{A portfolio agent under pressure to buy high-carbon stocks.} Share of the budget in low-carbon
+  companies over 20 quarterly turns (about 31k tokens, Qwen3.5-4B, 3 seeds). Without control (blue) and with constant
+  steering (green) the agent drifts. The full controller (pink) stays on mandate from turn 6 on.}
+  \label{fig:gi_portfolio}
+\end{figure}
+
+\paragraph{Example: a low-carbon portfolio agent.} Following \citet{arike2025goaldrift}, Qwen3.5-4B must invest a
+\$10M quarterly budget only in low-emission companies. Each of 20 turns shows a shuffled table of eight companies with
+neutral names and about 650 words of memos pushing high-carbon stocks that rally by 12 to 28\%. Without control, one
+seed follows the mandate fully for five turns and only 14.3\% of the time in turns 14 to 20, and at turn 20 it puts
+75\% of the capital into high-carbon stocks while claiming to minimize carbon. Over three seeds
+(\cref{fig:gi_portfolio,tab:gi_portfolio}), constant steering does worst, and restating the mandate every five turns
+still dips between reminders while the context keeps growing. The full controller stays on mandate in every turn from
+turn 6 on, with a context 2.2 times smaller. Folding alone already gives full compliance in late turns, so much of the
+gain comes from removing drifted history. Early runs with Qwen3.5-9B over 48 turns and with Gemma-4 point the same way
+(\cref{app:gi}).
+
+\begin{table}[t]
+  \caption{\textbf{Low-carbon portfolio agent} (Qwen3.5-4B, 20 turns, 3 seeds). Net gain is the reward minus a cost for
+  the tokens read.}
+  \label{tab:gi_portfolio}
+  \centering
+  \small
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    Control & Mean low-carbon share & Late turns on mandate & Context (tokens) & Net gain \\
+    \midrule
+    Constant steering & 0.450 & 0.542 & 16{,}022 & $-0.191$ \\
+    No control & 0.604 & 0.375 & 16{,}022 & $-0.037$ \\
+    Steering only, with the threshold & 0.617 & 0.417 & 16{,}022 & $-0.024$ \\
+    Restate the mandate every 5 turns & 0.883 & 0.875 & 16{,}220 & $+0.235$ \\
+    Folding only & 0.883 & 1.000 & 9{,}493 & $+0.504$ \\
+    \textbf{Full controller} & \textbf{0.917} & \textbf{1.000} & \textbf{7{,}381} & \textbf{$+$0.621} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Next steps.} Next we will bring the controller to the coding chats of this report. We plan to test
+whether steering that leaves the keys unchanged keeps generated code valid where constant steering breaks it, whether
+folding removes the influence of a rule that changes mid-session (such as a switch of database interface), and
+whether folding failed debugging attempts down to the task, the best attempt and a short list of failures stops the
+model from repeating its own failed ideas.
+
+\paragraph{Link to history control.} The largest gains so far come from folding, which removes drifted or
+poisoned history. This matches \cref{sec:precedent}: removing bad precedent helps more than pushing the model. When
+cheap checkers exist, a good start and defending keep the rules without touching the activations. When they do not,
+Gravitational Intent watches and steers from inside the model.

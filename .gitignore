@@ -1,0 +1,19 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+hid_bundle.zip
+# run outputs stay local / in Drive; only small markdown summaries are versioned
+runs/**
+!runs/**/
+!runs/**/*.md
+!runs/.gitkeep
+notes/*.aux
+notes/*.log
+notes/*.out
+notes/*.toc
+# local course materials & macOS metadata
+.DS_Store
+lectures/
+ucla-cs269/
+gravitational-intent/results/**/*_convo_viewer.html

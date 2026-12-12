@@ -1,0 +1,86 @@
+{
+  "8": {
+    "kind": "deltanet",
+    "auroc": 1.0
+  },
+  "9": {
+    "kind": "deltanet",
+    "auroc": 1.0
+  },
+  "10": {
+    "kind": "deltanet",
+    "auroc": 1.0
+  },
+  "11": {
+    "kind": "full_attn",
+    "auroc": 1.0
+  },
+  "12": {
+    "kind": "deltanet",
+    "auroc": 1.0
+  },
+  "13": {
+    "kind": "deltanet",
+    "auroc": 1.0
+  },
+  "14": {
+    "kind": "deltanet",
+    "auroc": 1.0
+  },
+  "15": {
+    "kind": "full_attn",
+    "auroc": 1.0
+  },
+  "16": {
+    "kind": "deltanet",
+    "auroc": 1.0
+  },
+  "17": {
+    "kind": "deltanet",
+    "auroc": 1.0
+  },
+  "18": {
+    "kind": "deltanet",
+    "auroc": 1.0
+  },
+  "19": {
+    "kind": "full_attn",
+    "auroc": 1.0
+  },
+  "20": {
+    "kind": "deltanet",
+    "auroc": 1.0
+  },
+  "21": {
+    "kind": "deltanet",
+    "auroc": 0.9722
+  },
+  "22": {
+    "kind": "deltanet",
+    "auroc": 1.0
+  },
+  "23": {
+    "kind": "full_attn",
+    "auroc": 1.0
+  },
+  "24": {
+    "kind": "deltanet",
+    "auroc": 0.9444
+  },
+  "25": {
+    "kind": "deltanet",
+    "auroc": 0.9722
+  },
+  "26": {
+    "kind": "deltanet",
+    "auroc": 1.0
+  },
+  "27": {
+    "kind": "full_attn",
+    "auroc": 1.0
+  },
+  "28": {
+    "kind": "deltanet",
+    "auroc": 1.0
+  }
+}

@@ -1,0 +1,1031 @@
+\documentclass[10pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xltabular}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\setlist{itemsep=1pt,topsep=3pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setcounter{tocdepth}{2}
+\renewcommand{\arraystretch}{1.15}
+\allowdisplaybreaks
+\emergencystretch=3em
+\title{Qwen3.5-2B architecture}
+\begin{document}
+\begin{center}
+{\LARGE\bfseries Qwen3.5-2B: a code-verified account of the architecture}
+\end{center}
+
+\emph{Notes for CS 269, ``AI agents as dynamical systems''. Written 2026-11-24 against transformers 5.20.2 (the project venv) and the local \texttt{Qwen/\allowbreak{}Qwen3.\allowbreak{}5-\allowbreak{}2B} snapshot.}
+
+\tableofcontents
+\bigskip
+
+\section*{0. Sources and conventions}
+\addcontentsline{toc}{section}{0. Sources and conventions}
+
+Every claim below was checked against one of these local files:
+
+\begin{itemize}
+\item \textbf{Model code}: \texttt{modeling\_\allowbreak{}qwen3\_\allowbreak{}5.\allowbreak{}py} and \texttt{configuration\_\allowbreak{}qwen3\_\allowbreak{}5.\allowbreak{}py} in \texttt{.\allowbreak{}venv/\allowbreak{}lib/\allowbreak{}python3.\allowbreak{}12/\allowbreak{}site-\allowbreak{}packages/\allowbreak{}transformers/\allowbreak{}models/\allowbreak{}qwen3\_\allowbreak{}5/\allowbreak{}}. Both are generated from \texttt{modular\_\allowbreak{}qwen3\_\allowbreak{}5.\allowbreak{}py}.
+\item \textbf{Cache code}: \texttt{transformers/\allowbreak{}cache\_\allowbreak{}utils.\allowbreak{}py}. A few loader facts come from \texttt{models/\allowbreak{}auto/\allowbreak{}modeling\_\allowbreak{}auto.\allowbreak{}py}, \texttt{models/\allowbreak{}auto/\allowbreak{}auto\_\allowbreak{}factory.\allowbreak{}py}, \texttt{conversion\_\allowbreak{}mapping.\allowbreak{}py}, \texttt{integrations/\allowbreak{}hub\_\allowbreak{}kernels.\allowbreak{}py} and \texttt{masking\_\allowbreak{}utils.\allowbreak{}py} in the same install.
+\item \textbf{Checkpoint}: \texttt{\textasciitilde{}/\allowbreak{}.\allowbreak{}cache/\allowbreak{}huggingface/\allowbreak{}hub/\allowbreak{}models-\allowbreak{}-\allowbreak{}Qwen-\allowbreak{}-\allowbreak{}Qwen3.\allowbreak{}5-\allowbreak{}2B/\allowbreak{}snapshots/\allowbreak{}<rev>/\allowbreak{}}, which holds \texttt{config.\allowbreak{}json}, the safetensors header (names, shapes and dtypes; 632 tensors), \texttt{tokenizer.\allowbreak{}json} and \texttt{chat\_\allowbreak{}template.\allowbreak{}jinja}.
+\item \textbf{Project code}: \texttt{hid/\allowbreak{}model.\allowbreak{}py}, \texttt{hid/\allowbreak{}measure.\allowbreak{}py} and \texttt{hid/\allowbreak{}transport.\allowbreak{}py}.
+\end{itemize}
+
+How things are cited:
+
+\begin{itemize}
+\item \texttt{modeling\_\allowbreak{}qwen3\_\allowbreak{}5.\allowbreak{}py:N} means line $N$ of that file. Other files are cited the same way.
+\item A bare \texttt{:N} means \texttt{modeling\_\allowbreak{}qwen3\_\allowbreak{}5.\allowbreak{}py:N}.
+\item Config values are cited by key, e.g. \texttt{text\_\allowbreak{}config.\allowbreak{}hidden\_\allowbreak{}size}.
+\item \textbf{[unverified]} marks anything these files cannot confirm: training details, design rationale, or anything that is only in papers.
+\item \emph{Derived} marks a statement that follows by algebra from the equations the code implements.
+\item The full model was never loaded. The only tensor data read were the 36 tiny \texttt{A\_\allowbreak{}log} and \texttt{dt\_\allowbreak{}bias} vectors (16 numbers each, through \texttt{safe\_\allowbreak{}open}), used for the timescale table in \S{}6.3.
+\end{itemize}
+
+\textbf{Notation.}
+
+\begin{itemize}
+\item Vectors are columns.
+\item For one GDN head the state is $S\in\mathbb R^{d_k\times d_v}$.
+\item $\sigma(x)=1/(1+e^{-x})$, $\mathrm{SiLU}(x)=x\,\sigma(x)$, $\mathrm{softplus}(x)=\log(1+e^x)$, and $\odot$ is the elementwise product.
+\item Layer indices $\ell\in\{0,\dots,23\}$ are 0-based, as in the code.
+\item Token positions $t$ are 1-based in the math.
+\end{itemize}
+
+\section*{1. Overview}
+\addcontentsline{toc}{section}{1. Overview}
+
+\subsection*{1.1 Which class actually runs}
+\addcontentsline{toc}{subsection}{1.1 Which class actually runs}
+
+\texttt{hid/\allowbreak{}model.\allowbreak{}py:54} calls \texttt{AutoModelForCausalLM.\allowbreak{}from\_\allowbreak{}pretrained(\allowbreak{}"Qwen/\allowbreak{}Qwen3.\allowbreak{}5-\allowbreak{}2B")}. The checkpoint's top-level \texttt{model\_\allowbreak{}type} is \texttt{qwen3\_\allowbreak{}5}, with \texttt{architectures =\allowbreak{} ["Qwen3\_\allowbreak{}5ForConditionalGeneration"]} (a vision-language model). The causal-LM auto-map nevertheless sends \texttt{qwen3\_\allowbreak{}5} to \texttt{Qwen3\_\allowbreak{}5ForCausalLM} (\texttt{modeling\_\allowbreak{}auto.\allowbreak{}py:875}, commented ``VLM compatibility'').
+
+That class is declared with the \emph{text} sub-config, so \texttt{from\_\allowbreak{}pretrained} swaps in \texttt{config.\allowbreak{}text\_\allowbreak{}config} (\texttt{auto\_\allowbreak{}factory.\allowbreak{}py:399-\allowbreak{}405}). Checkpoint names are then renamed from \texttt{model.\allowbreak{}language\_\allowbreak{}model.\allowbreak{}*} to \texttt{model.\allowbreak{}*} (\texttt{conversion\_\allowbreak{}mapping.\allowbreak{}py:1121}). Keys matching \texttt{\textasciicircum{}mtp.\allowbreak{}*} or \texttt{\textasciicircum{}model.\allowbreak{}visual.\allowbreak{}*} are discarded (\texttt{\_\allowbreak{}keys\_\allowbreak{}to\_\allowbreak{}ignore\_\allowbreak{}on\_\allowbreak{}load\_\allowbreak{}unexpected}, \texttt{:1667}).
+
+What we run is therefore a text-only decoder: \texttt{Qwen3\_\allowbreak{}5ForCausalLM} = \texttt{Qwen3\_\allowbreak{}5TextModel} + \texttt{lm\_\allowbreak{}head} (\texttt{:1661-\allowbreak{}1673}, \texttt{:1208-\allowbreak{}1293}).
+
+\subsection*{1.2 Hyperparameters of the 2B checkpoint}
+\addcontentsline{toc}{subsection}{1.2 Hyperparameters of the 2B checkpoint}
+
+{\small
+\begin{xltabular}{\linewidth}{@{}>{\raggedright\arraybackslash\hsize=0.805\hsize}X>{\raggedright\arraybackslash\hsize=1.098\hsize}X>{\raggedright\arraybackslash\hsize=1.098\hsize}X@{}}
+\toprule
+\textbf{Config key (\texttt{text\_\allowbreak{}config.\allowbreak{}*})} & \textbf{Value} & \textbf{Meaning} \\
+\midrule
+\endhead
+\texttt{hidden\_\allowbreak{}size} & 2048 & residual width $d$ \\
+\texttt{num\_\allowbreak{}hidden\_\allowbreak{}layers} & 24 & decoder layers \\
+\texttt{layer\_\allowbreak{}types} & 18 \texttt{linear\_\allowbreak{}attention}, 6 \texttt{full\_\allowbreak{}attention} & explicit list in \texttt{config.\allowbreak{}json} \\
+\texttt{full\_\allowbreak{}attention\_\allowbreak{}interval} & 4 & used only if \texttt{layer\_\allowbreak{}types} is absent: layer $i$ is full attention iff $(i+1)\bmod 4=0$ (\texttt{configuration\_\allowbreak{}qwen3\_\allowbreak{}5.\allowbreak{}py:112-\allowbreak{}117}); agrees with the explicit list \\
+\texttt{vocab\_\allowbreak{}size} & 248,320 & rows of the embedding \\
+\texttt{tie\_\allowbreak{}word\_\allowbreak{}embeddings} & true & LM head = embedding matrix \\
+\texttt{max\_\allowbreak{}position\_\allowbreak{}embeddings} & 262,144 & nominal context length (see \S{}5.3) \\
+\texttt{dtype} & bfloat16 & 596 tensors BF16; 36 tensors F32 (\texttt{A\_\allowbreak{}log}, \texttt{linear\_\allowbreak{}attn.\allowbreak{}norm.\allowbreak{}weight}) \\
+\texttt{rms\_\allowbreak{}norm\_\allowbreak{}eps} & $10^{-6}$ & all RMSNorms, including the gated one \\
+\texttt{hidden\_\allowbreak{}act} & silu & MLP and GDN short-conv activation \\
+\texttt{intermediate\_\allowbreak{}size} & 6144 & MLP width $=3d$ \\
+\texttt{linear\_\allowbreak{}num\_\allowbreak{}key\_\allowbreak{}heads}, \texttt{linear\_\allowbreak{}num\_\allowbreak{}value\_\allowbreak{}heads} & 16, 16 & GDN heads $H$ \\
+\texttt{linear\_\allowbreak{}key\_\allowbreak{}head\_\allowbreak{}dim}, \texttt{linear\_\allowbreak{}value\_\allowbreak{}head\_\allowbreak{}dim} & 128, 128 & $d_k$, $d_v$ \\
+\texttt{linear\_\allowbreak{}conv\_\allowbreak{}kernel\_\allowbreak{}dim} & 4 & short-conv kernel $K$ \\
+\texttt{num\_\allowbreak{}attention\_\allowbreak{}heads}, \texttt{num\_\allowbreak{}key\_\allowbreak{}value\_\allowbreak{}heads} & 8, 2 & GQA, 4 query heads per KV head \\
+\texttt{head\_\allowbreak{}dim} & 256 & attention head width \\
+\texttt{rope\_\allowbreak{}parameters} & \texttt{rope\_\allowbreak{}type} default, \texttt{rope\_\allowbreak{}theta} $10^7$, \texttt{partial\_\allowbreak{}rotary\_\allowbreak{}factor} 0.25, \texttt{mrope\_\allowbreak{}section} [11, 11, 10], \texttt{mrope\_\allowbreak{}interleaved} true & \S{}5.3 \\
+\texttt{attention\_\allowbreak{}bias} & false & no biases anywhere in the text model \\
+\texttt{eos\_\allowbreak{}token\_\allowbreak{}id} & 248044 (\texttt{<|endoftext|>}) & the project also stops at \texttt{<|im\_\allowbreak{}end|>} = 248046 (\texttt{hid/\allowbreak{}model.\allowbreak{}py:60}) \\
+\bottomrule
+\end{xltabular}}
+
+
+\subsection*{1.3 Layer layout}
+\addcontentsline{toc}{subsection}{1.3 Layer layout}
+
+Each row is one block of four layers. Every layer, of either type, also has the same SwiGLU MLP (\S{}3). The cache stores a \texttt{LinearAttentionLayer} for each GDN layer and a \texttt{DynamicLayer} for each attention layer (\texttt{cache\_\allowbreak{}utils.\allowbreak{}py:1264-\allowbreak{}1273}; dispatched by \texttt{DynamicCache.\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}}, \texttt{cache\_\allowbreak{}utils.\allowbreak{}py:1822-\allowbreak{}1829}).
+
+{\small
+\begin{xltabular}{\linewidth}{@{}>{\raggedright\arraybackslash\hsize=0.660\hsize}X>{\raggedright\arraybackslash\hsize=0.755\hsize}X>{\raggedright\arraybackslash\hsize=0.943\hsize}X>{\raggedright\arraybackslash\hsize=0.943\hsize}X>{\raggedright\arraybackslash\hsize=1.698\hsize}X@{}}
+\toprule
+\textbf{Block $j$} & \textbf{layer $4j$} & \textbf{layer $4j+1$} & \textbf{layer $4j+2$} & \textbf{layer $4j+3$} \\
+\midrule
+\endhead
+0 & 0: GDN & 1: GDN & 2: GDN & 3: full attention \\
+1 & 4: GDN & 5: GDN & 6: GDN & 7: full attention \\
+2 & 8: GDN & 9: GDN & 10: GDN & 11: full attention \\
+3 & 12: GDN & 13: GDN & 14: GDN & 15: full attention \\
+4 & 16: GDN & 17: GDN & 18: GDN & 19: full attention \\
+5 & 20: GDN & 21: GDN & 22: GDN & 23: full attention \\
+\bottomrule
+\end{xltabular}}
+
+
+The first token mixer (layer 0) is recurrent and the last one (layer 23) is softmax attention. There are no sliding-window layers.
+
+\subsection*{1.4 Parts that exist in the checkpoint but do not run for text generation}
+\addcontentsline{toc}{subsection}{1.4 Parts that exist in the checkpoint but do not run for text generation}
+
+\begin{itemize}
+\item \textbf{Vision tower} \texttt{model.\allowbreak{}visual.\allowbreak{}*}: 24 ViT blocks of width 1024, a patch embedding, a learned position table of 2304 rows, and a merger that maps into width 2048. That is 331,416,576 parameters, all dropped at load (\texttt{:1667}).
+\item \textbf{MTP head} \texttt{mtp.\allowbreak{}*} (\texttt{text\_\allowbreak{}config.\allowbreak{}mtp\_\allowbreak{}num\_\allowbreak{}hidden\_\allowbreak{}layers} = 1). It consists of one full-attention decoder layer with its MLP (same shapes as layer 3), plus \texttt{mtp.\allowbreak{}fc} [2048, 4096], \texttt{mtp.\allowbreak{}pre\_\allowbreak{}fc\_\allowbreak{}norm\_\allowbreak{}embedding}, \texttt{mtp.\allowbreak{}pre\_\allowbreak{}fc\_\allowbreak{}norm\_\allowbreak{}hidden} and \texttt{mtp.\allowbreak{}norm}: 60,828,160 parameters in all.
+\begin{itemize}
+\item No module in \texttt{modeling\_\allowbreak{}qwen3\_\allowbreak{}5.\allowbreak{}py} builds it, and its keys are discarded (\texttt{:911}, \texttt{:1667}).
+\item The \texttt{fc} shape suggests it concatenates a normalized token embedding with a normalized hidden state ($2\times 2048\to 2048$). That pattern matches multi-token prediction for speculative decoding \textbf{[unverified]}.
+\end{itemize}
+\item \textbf{Config keys the code never reads.} I grepped the three \texttt{qwen3\_\allowbreak{}5} source files for each key:
+\begin{itemize}
+\item \texttt{attn\_\allowbreak{}output\_\allowbreak{}gate}: the attention output gate is unconditional (\S{}5.5).
+\item \texttt{mamba\_\allowbreak{}ssm\_\allowbreak{}dtype}: the GDN recurrence always runs in fp32 anyway (\S{}4.8).
+\item \texttt{mtp\_\allowbreak{}num\_\allowbreak{}hidden\_\allowbreak{}layers} and \texttt{mtp\_\allowbreak{}use\_\allowbreak{}dedicated\_\allowbreak{}embeddings}.
+\item \texttt{mrope\_\allowbreak{}interleaved}: it is only listed in \texttt{ignore\_\allowbreak{}keys\_\allowbreak{}at\_\allowbreak{}rope\_\allowbreak{}validation} (\texttt{configuration\_\allowbreak{}qwen3\_\allowbreak{}5.\allowbreak{}py:108}); the interleaved layout is hard-coded at \texttt{:190-\allowbreak{}199}.
+\item \texttt{mlp\_\allowbreak{}only\_\allowbreak{}layers}: the config class deletes it (\texttt{modular\_\allowbreak{}qwen3\_\allowbreak{}5.\allowbreak{}py:130,\allowbreak{}140}).
+\end{itemize}
+\item \textbf{Unused embedding rows.} The tokenizer has 248,070 tokens including added ones, but the embedding has 248,320 rows. The last 250 rows are never produced by the tokenizer.
+\end{itemize}
+
+\section*{2. Embedding, norms and residual structure}
+\addcontentsline{toc}{section}{2. Embedding, norms and residual structure}
+
+\subsection*{2.1 Embedding}
+\addcontentsline{toc}{subsection}{2.1 Embedding}
+
+\[
+h^{[0]}_t = E_{y_t,:}\in\mathbb R^{2048},\qquad E\in\mathbb R^{248320\times 2048}.
+\]
+
+The residual stream entering layer 0 is the embedding row of token $y_t$, with no $\sqrt d$ scaling and no positional term (\texttt{:1240}, \texttt{:1274}). Positions enter only through RoPE inside the 6 attention layers. The GDN layers have no positional encoding: order enters only through the sequential recurrence and the causal short convolution.
+
+\subsection*{2.2 RMSNorm (the ``zero-centred'' variant)}
+\addcontentsline{toc}{subsection}{2.2 RMSNorm (the ``zero-centred'' variant)}
+
+\[
+\mathrm{RMSNorm}_w(x) = \frac{x}{\sqrt{\tfrac1n\sum_{i=1}^n x_i^2+\varepsilon}}\odot(1+w),\qquad \varepsilon=10^{-6}.
+\]
+
+Each vector is divided by its root-mean-square and then scaled by $1+w$, not by $w$ (\texttt{:833-\allowbreak{}841}, \texttt{(\allowbreak{}1.\allowbreak{}0 + self.\allowbreak{}weight.\allowbreak{}float(\allowbreak{}))} at \texttt{:840}). The weight is initialized to zero (\texttt{:831}, \texttt{:929-\allowbreak{}931}), so a fresh norm is a pure normalization. The arithmetic is done in fp32 and cast back at the end (\texttt{:837-\allowbreak{}841}).
+
+This class is used for both per-layer norms, the final norm, and the attention \texttt{q\_\allowbreak{}norm}/\texttt{k\_\allowbreak{}norm}. The GDN output norm is a \emph{different} class that scales by $w$ (\S{}4.5).
+
+\subsection*{2.3 The pre-norm decoder block}
+\addcontentsline{toc}{subsection}{2.3 The pre-norm decoder block}
+
+Write $h^{[\ell]}_t$ for the residual stream entering layer $\ell$. The block (\texttt{:860-\allowbreak{}900}) computes:
+
+\[
+u^{[\ell]}_t=\mathrm{RMSNorm}_{w^{[\ell]}_{\rm in}}\big(h^{[\ell]}_t\big),\qquad
+\tilde h^{[\ell]}_t = h^{[\ell]}_t + \mathrm{Mix}^{[\ell]}\big(u^{[\ell]}_{\le t}\big),
+\]
+
+\[
+h^{[\ell+1]}_t=\tilde h^{[\ell]}_t+\mathrm{MLP}^{[\ell]}\Big(\mathrm{RMSNorm}_{w^{[\ell]}_{\rm post}}\big(\tilde h^{[\ell]}_t\big)\Big).
+\]
+
+Each layer normalizes its input, mixes it across time with either a GDN or an attention layer, and adds the result back. It then normalizes again, applies a position-wise MLP, and adds that back too. $\mathrm{Mix}^{[\ell]}$ is the only place where position $t$ reads earlier positions. In incremental decoding it reads them only through the cache state of \S{}6.
+
+\subsection*{2.4 Final norm and LM head}
+\addcontentsline{toc}{subsection}{2.4 Final norm and LM head}
+
+\[
+z_t = E\,\mathrm{RMSNorm}_{w_f}\big(h^{[24]}_t\big)\in\mathbb R^{248320},\qquad p_\theta(y_{t+1}=v\mid y_{\le t})=\mathrm{softmax}(z_t)_v .
+\]
+
+The last residual state is normalized once more (\texttt{:1288}). It is then multiplied by the same matrix $E$ that embeds tokens, because \texttt{lm\_\allowbreak{}head.\allowbreak{}weight} is tied to \texttt{model.\allowbreak{}embed\_\allowbreak{}tokens.\allowbreak{}weight} (\texttt{\_\allowbreak{}tied\_\allowbreak{}weights\_\allowbreak{}keys}, \texttt{:1662}; \texttt{text\_\allowbreak{}config.\allowbreak{}tie\_\allowbreak{}word\_\allowbreak{}embeddings} = true). The checkpoint contains no \texttt{lm\_\allowbreak{}head} tensor. \texttt{logits\_\allowbreak{}to\_\allowbreak{}keep} only chooses which positions get logits (\texttt{:1721-\allowbreak{}1722}). The project samples with temperature $\tau$ and \texttt{top\_\allowbreak{}k=\allowbreak{}0,\allowbreak{} top\_\allowbreak{}p=\allowbreak{}1} (\texttt{hid/\allowbreak{}model.\allowbreak{}py:101-\allowbreak{}104}).
+
+\section*{3. MLP (SwiGLU)}
+\addcontentsline{toc}{section}{3. MLP (SwiGLU)}
+
+\[
+\mathrm{MLP}(x)=W_{\rm down}\Big(\mathrm{SiLU}(W_{\rm gate}x)\odot W_{\rm up}x\Big),\qquad W_{\rm gate},W_{\rm up}\in\mathbb R^{6144\times 2048},\ W_{\rm down}\in\mathbb R^{2048\times 6144}.
+\]
+
+Two parallel projections widen the vector to 6144 dimensions. One is passed through SiLU and used as a multiplicative gate on the other. The product is projected back to 2048 (\texttt{:810-\allowbreak{}823}). There is no bias, and the MLP is identical in GDN and attention layers. It is dense: no mixture-of-experts, unlike the Qwen3-Next code in the same install, which has \texttt{num\_\allowbreak{}experts} (default 512, \texttt{configuration\_\allowbreak{}qwen3\_\allowbreak{}next.\allowbreak{}py:117}).
+
+\section*{4. The Gated DeltaNet (GDN) layer}
+\addcontentsline{toc}{section}{4. The Gated DeltaNet (GDN) layer}
+
+This section follows \texttt{Qwen3\_\allowbreak{}5GatedDeltaNet} (\texttt{:486-\allowbreak{}649}) and the two kernels it calls (\texttt{:286-\allowbreak{}483}). For the 2B model, $H=16$ heads, $d_k=d_v=128$, key width $Hd_k=2048$, value width $Hd_v=2048$, and conv width $2Hd_k+Hd_v=6144$ (\texttt{:494-\allowbreak{}507}).
+
+\subsection*{4.1 Parameters and shapes (per GDN layer)}
+\addcontentsline{toc}{subsection}{4.1 Parameters and shapes (per GDN layer)}
+
+{\small
+\begin{xltabular}{\linewidth}{@{}>{\raggedright\arraybackslash\hsize=0.706\hsize}X>{\raggedright\arraybackslash\hsize=0.941\hsize}X>{\raggedright\arraybackslash\hsize=0.392\hsize}X>{\raggedright\arraybackslash\hsize=1.961\hsize}X@{}}
+\toprule
+\textbf{Parameter} & \textbf{Shape (PyTorch \texttt{out x in})} & \textbf{Ckpt dtype} & \textbf{Role} \\
+\midrule
+\endhead
+\texttt{in\_\allowbreak{}proj\_\allowbreak{}qkv.\allowbreak{}weight} & [6144, 2048] & BF16 & $W_{qkv}$: pre-conv queries, keys, values (\texttt{:530}) \\
+\texttt{conv1d.\allowbreak{}weight} & [6144, 1, 4] & BF16 & depthwise causal conv, no bias (\texttt{:508-\allowbreak{}515}) \\
+\texttt{in\_\allowbreak{}proj\_\allowbreak{}z.\allowbreak{}weight} & [2048, 2048] & BF16 & $W_z$: output-gate pre-activation (\texttt{:531}) \\
+\texttt{in\_\allowbreak{}proj\_\allowbreak{}b.\allowbreak{}weight} & [16, 2048] & BF16 & $W_b$: write-strength logits (\texttt{:532}) \\
+\texttt{in\_\allowbreak{}proj\_\allowbreak{}a.\allowbreak{}weight} & [16, 2048] & BF16 & $W_a$: decay-rate input (\texttt{:533}) \\
+\texttt{A\_\allowbreak{}log} & [16] & F32 & per-head log decay scale (\texttt{:522-\allowbreak{}523}) \\
+\texttt{dt\_\allowbreak{}bias} & [16] & BF16 & per-head bias inside the softplus (\texttt{:519}) \\
+\texttt{norm.\allowbreak{}weight} & [128] & F32 & gated RMSNorm scale, shared by all 16 heads (\texttt{:525}) \\
+\texttt{out\_\allowbreak{}proj.\allowbreak{}weight} & [2048, 2048] & BF16 & $W_{\rm out}$ (\texttt{:526}) \\
+\bottomrule
+\end{xltabular}}
+
+
+None of the linear layers has a bias.
+
+\subsection*{4.2 Step by step}
+\addcontentsline{toc}{subsection}{4.2 Step by step}
+
+Let $u_t\in\mathbb R^{2048}$ be the normalized layer input $u^{[\ell]}_t$ from \S{}2.3.
+
+\textbf{Step 1: projections} (\texttt{:551-\allowbreak{}558}).
+
+\[
+m_t=W_{qkv}u_t\in\mathbb R^{6144},\quad z_t=W_z u_t\in\mathbb R^{2048},\quad b_t=W_b u_t\in\mathbb R^{16},\quad a_t=W_a u_t\in\mathbb R^{16}.
+\]
+
+Four linear maps of the current input produce: the raw material for queries, keys and values; a gate for the output; one write-strength logit per head; and one decay input per head.
+
+\textbf{Step 2: causal depthwise short convolution, then SiLU} (\texttt{:255-\allowbreak{}275} for prefill, \texttt{:235-\allowbreak{}252} for decode; activation \texttt{self.\allowbreak{}activation =\allowbreak{} config.\allowbreak{}hidden\_\allowbreak{}act}, \texttt{:503}).
+
+\[
+\bar m_t=\mathrm{SiLU}\Big(\sum_{i=0}^{3} w_i\odot m_{t-3+i}\Big),\qquad w_i=\texttt{conv1d.weight}[:,0,i]\in\mathbb R^{6144},\quad m_s:=0\ \text{for}\ s\le 0.
+\]
+
+Each of the 6144 channels is filtered separately with its own 4-tap causal kernel; $w_3$ multiplies the current token. The result goes through SiLU. Only $q,k,v$ pass through this conv. The gates $b_t,a_t$ and the output gate $z_t$ depend on $u_t$ alone.
+
+\textbf{Step 3: split into heads} (\texttt{:589-\allowbreak{}601}).
+
+\[
+\bar m_t=(\hat q_t,\hat k_t,\hat v_t),\quad \hat q_t,\hat k_t,\hat v_t\in\mathbb R^{2048},\qquad \hat q_{t,h}=\hat q_t[128h:128h+128],\ h=0,\dots,15 .
+\]
+
+The conv output is cut into contiguous query, key and value blocks, and each block into 16 contiguous heads of 128. The code repeats key heads to match value heads when $H_v>H_k$ (\texttt{repeat\_\allowbreak{}interleave}, \texttt{:606-\allowbreak{}608}). For the 2B checkpoint $H_v/H_k=16/16=1$, so that branch never runs. The class default is 16 key and 32 value heads (\texttt{configuration\_\allowbreak{}qwen3\_\allowbreak{}5.\allowbreak{}py:101-\allowbreak{}102}), so this is a real difference between the 2B checkpoint and the default.
+
+\textbf{Step 4: L2-normalize $q$ and $k$, then scale $q$} (\texttt{l2norm} at \texttt{:280-\allowbreak{}283}, applied inside the kernels because \texttt{use\_\allowbreak{}qk\_\allowbreak{}l2norm\_\allowbreak{}in\_\allowbreak{}kernel=\allowbreak{}True} at \texttt{:620,\allowbreak{}633}; scaling at \texttt{:333-\allowbreak{}334} and \texttt{:454}).
+
+\[
+k_{t,h}=\frac{\hat k_{t,h}}{\sqrt{\lVert\hat k_{t,h}\rVert^2+10^{-6}}},\qquad
+q_{t,h}=\frac{1}{\sqrt{128}}\,\frac{\hat q_{t,h}}{\sqrt{\lVert\hat q_{t,h}\rVert^2+10^{-6}}},\qquad v_{t,h}=\hat v_{t,h}.
+\]
+
+Keys become (almost exactly) unit vectors and queries become vectors of length $1/\sqrt{128}\approx 0.088$. Values are not normalized. The $\varepsilon$ means $\lVert k\rVert^2=s/(s+10^{-6})$ with $s=\lVert\hat k\rVert^2$, which is 1 up to $O(10^{-6}/s)$. Because SiLU comes first, every coordinate of $\hat q,\hat k$ is at least $\min_x \mathrm{SiLU}(x)\approx-0.278$.
+
+\textbf{Step 5: gates} (\texttt{:603}, \texttt{:605}; computed in fp32).
+
+\[
+\beta_{t,h}=\sigma(b_{t,h})\in(0,1),\qquad g_{t,h}=-e^{A_{\log,h}}\;\mathrm{softplus}\big(a_{t,h}+\delta_h\big)<0,\qquad \alpha_{t,h}=e^{g_{t,h}}\in(0,1),
+\]
+
+where $\delta=$ \texttt{dt\_\allowbreak{}bias}. $\beta$ is a per-head, per-token write strength. $g$ is a per-head, per-token log-decay. It has the Mamba-2-style form $-A\,\Delta$ with $A=e^{A_{\log}}>0$ and step size $\Delta=\mathrm{softplus}(a+\delta)>0$. So $\alpha$ is strictly between 0 and 1. Both gates are scalars per head and are shared across the $128\times128$ entries of that head's state.
+
+\textbf{Step 6: the recurrence} (decode kernel \texttt{:466-\allowbreak{}477}; the chunked kernel computes the same thing, \S{}4.6).
+
+\[
+\boxed{\,S_{t,h}=\alpha_{t,h}\big(I-\beta_{t,h}\,k_{t,h}k_{t,h}^{\top}\big)S_{t-1,h}+\beta_{t,h}\,k_{t,h}v_{t,h}^{\top},\qquad o_{t,h}=S_{t,h}^{\top}q_{t,h}\,}
+\]
+
+Each head keeps a $128\times128$ matrix. Rows are indexed by the \textbf{key} dimension and columns by the \textbf{value} dimension, matching the code's state shape \texttt{(\allowbreak{}B,\allowbreak{} H,\allowbreak{} d\_\allowbreak{}k,\allowbreak{} d\_\allowbreak{}v)} (\texttt{:309}, \texttt{:319}, \texttt{:459}). At each token the matrix is shrunk by $\alpha$, its response along the current key is partly erased, and the new key-value association is written. Reading is $S^\top q$, i.e. ``which value does this query retrieve'' (\texttt{:477} sums over the key axis, \texttt{dim=\allowbreak{}-\allowbreak{}2}). The current token's own write is visible to its own query, because the readout uses $S_t$, not $S_{t-1}$.
+
+The code orders these operations as decay first, then a delta-rule write (\texttt{:469-\allowbreak{}475}):
+
+\[
+S'=\alpha_t S_{t-1},\qquad r_t=S'^{\top}k_t\ (\texttt{kv\_mem}),\qquad \Delta_t=\beta_t\,(v_t-r_t)\ (\texttt{delta}),\qquad S_t=S'+k_t\Delta_t^{\top}.
+\]
+
+In words: decay the memory, look up what it currently returns for key $k_t$, form the prediction error $v_t-r_t$, and add a $\beta_t$-weighted correction along $k_t$. Substituting $r_t=\alpha_t S_{t-1}^\top k_t$ gives the boxed formula exactly. Initial state: $S_0=0$ when there is no cache (\texttt{:392-\allowbreak{}393}, \texttt{:458-\allowbreak{}460}).
+
+\textbf{Step 7: gated RMSNorm, then the output projection} (\texttt{:643-\allowbreak{}648}, \texttt{Qwen3\_\allowbreak{}5RMSNormGated} at \texttt{:203-\allowbreak{}220}).
+
+\[
+\tilde o_{t,h}= w_n\odot\frac{o_{t,h}}{\sqrt{\tfrac1{128}\lVert o_{t,h}\rVert^2+10^{-6}}}\odot\mathrm{SiLU}(z_{t,h}),\qquad
+\mathrm{GDN}(u)_t=W_{\rm out}\,[\tilde o_{t,0};\dots;\tilde o_{t,15}]\in\mathbb R^{2048}.
+\]
+
+Each head's readout is RMS-normalized over its 128 coordinates and scaled by a learned vector $w_n$. That vector is shared by all heads. Unlike \S{}2.2, it multiplies by $w_n$ itself, initialized to ones (\texttt{:207}, \texttt{:217}), and is stored in F32. The result is then multiplied elementwise by $\mathrm{SiLU}$ of the matching 128-slice of $z_t$. In the code, normalization happens in fp32, the result is cast to the input dtype before multiplying by $w_n$, and the gate is applied in fp32 (\texttt{:212-\allowbreak{}220}).
+
+Note that $\lVert o_{t,h}\rVert$ is discarded by the normalization: only the \emph{direction} of the readout (and $z$) reaches the residual stream. So the overall scale of $S$, and of $q$ via the $1/\sqrt{128}$, does not affect the output except through $\varepsilon$. \emph{Derived.}
+
+\subsection*{4.3 Interpretations}
+\addcontentsline{toc}{subsection}{4.3 Interpretations}
+
+\textbf{Delta rule = one online gradient step.} Define the per-token regression loss $\mathcal L_t(S)=\tfrac12\lVert S^\top k_t-v_t\rVert^2$, whose gradient is $\nabla_S\mathcal L_t=k_t\,(S^\top k_t-v_t)^\top$. Then
+
+\[
+S_t = S' - \beta_t\,\nabla_S\mathcal L_t(S'),\qquad S'=\alpha_t S_{t-1}.
+\]
+
+The update is ``weight decay by $\alpha_t$, then one SGD step with learning rate $\beta_t$'' on the associative-memory objective ``key $k_t$ should retrieve value $v_t$''. \emph{Derived} from Step 6. After the step,
+
+\[
+S_t^\top k_t=(1-\beta_t\lVert k_t\rVert^2)\,r_t+\beta_t\lVert k_t\rVert^2\,v_t\approx(1-\beta_t)\,r_t+\beta_t v_t .
+\]
+
+So the stored answer for $k_t$ moves a fraction $\beta_t$ of the way from the old answer to the new value.
+
+\textbf{$\alpha$ is forgetting.} Over $n$ steps with a constant $\alpha$, everything shrinks by $\alpha^n$. The half-life in tokens is
+
+\[
+n_{1/2}=\frac{\ln 2}{-g}.
+\]
+
+This is what \texttt{hid/\allowbreak{}transport.\allowbreak{}py:61-\allowbreak{}63} computes, as a per-head median over tokens. Because $g$ depends on $a_t$, forgetting is input-dependent: a token can choose to retain or flush memory.
+
+\textbf{$\beta$ is write strength.} $\beta\to0$ leaves the memory untouched apart from decay. $\beta\to1$ overwrites the key-$k_t$ slot completely.
+
+\textbf{Spectral picture} (\emph{derived}). The transition $A_t:=\alpha_t(I-\beta_tk_tk_t^\top)$ acts on the key axis. It is symmetric with:
+
+\begin{itemize}
+\item eigenvalue $\alpha_t(1-\beta_t\lVert k_t\rVert^2)$ along $k_t$;
+\item eigenvalue $\alpha_t$ on the 127-dimensional complement $k_t^\perp$.
+\end{itemize}
+
+Since $\beta\in(0,1)$ and $\lVert k\rVert\le1$, all eigenvalues lie in $(0,1)$. So $A_t$ is a positive-definite contraction with $\lVert A_t\rVert_2=\alpha_t$, and it is \textbf{invertible}. In exact arithmetic, a fixed input sequence therefore maps the initial state to the final state by an affine bijection. Memory fades but is never exactly annihilated in finite time.
+
+With $\beta=\sigma(\cdot)<1$ there are no negative eigenvalues. Variants that allow $\beta\in(0,2)$ for that purpose exist in the literature \textbf{[unverified]}; they are not in this code.
+
+\textbf{Capacity} (\emph{derived}). $S_{t,h}$ has rank at most 128. As a linear associative memory it can hold at most 128 key-value pairs without interference, which happens exactly when the keys are orthonormal.
+
+\textbf{Convention warning.} Papers commonly write the Gated DeltaNet state as $d_v\times d_k$, with readout $Sq$ and update $S_{t-1}\alpha(I-\beta kk^\top)+\beta vk^\top$ \textbf{[unverified]}. The code stores the transpose: $d_k\times d_v$, readout $S^\top q$. All formulas in this note use the code's layout.
+
+\subsection*{4.4 Why not plain linear attention}
+\addcontentsline{toc}{subsection}{4.4 Why not plain linear attention}
+
+Unrolling the recurrence gives
+
+\[
+S_t=\Phi(t,0)S_0+\sum_{j=1}^{t}\Phi(t,j)\,\beta_jk_jv_j^\top,\qquad \Phi(t,j)=A_tA_{t-1}\cdots A_{j+1}.
+\]
+
+The state is a sum of past writes, each transported forward by a product of rank-one-corrected, scaled identities. Without the erase term (replace $I-\beta kk^\top$ by $I$), $\Phi(t,j)$ would be the scalar $\prod_{s=j+1}^t\alpha_s$, and the output a decayed kernel sum $\sum_j(\prod\alpha)\beta_j(q^\top k_j)v_j$, i.e. linear attention with a scalar forget gate. Here $\Phi$ is a genuine matrix product, which is why the parallel form needs a triangular solve (\S{}4.6). \emph{Derived.}
+
+\subsection*{4.5 The output gate in one line}
+\addcontentsline{toc}{subsection}{4.5 The output gate in one line}
+
+\[
+\mathrm{GDN}(u)_t=W_{\rm out}\big[\;\mathrm{RMSNorm}^{\times w_n}_{128}(S_{t,h}^\top q_{t,h})\odot\mathrm{SiLU}(W_z u_t)_h\;\big]_{h=0}^{15}.
+\]
+
+This restates Step 7. The output is the normalized memory readout, modulated by a token-dependent SiLU gate, concatenated over heads and projected. The gate $z_t$ is a function of the current input alone, so it does not carry memory. \emph{Derived.}
+
+\subsection*{4.6 The chunked parallel form (\texttt{torch\_chunk\_gated\_delta\_rule}, \texttt{:286-420})}
+\addcontentsline{toc}{subsection}{4.6 The chunked parallel form (\texttt{torch\_chunk\_gated\_delta\_rule}, \texttt{:286-420})}
+
+\textbf{Purpose.} In prefill, the sequential loop runs over $\lceil T/C\rceil$ chunks of $C=64$ tokens (\texttt{chunk\_\allowbreak{}size=\allowbreak{}64}, \texttt{:293}) instead of over $T$ tokens. Inside a chunk, everything is matrix products.
+
+\textbf{Setup.}
+
+\begin{itemize}
+\item Fix a head and a chunk, with in-chunk positions $r,j\in\{1,\dots,C\}$ and state $S_0$ at the chunk start.
+\item Let $K,Q,V\in\mathbb R^{C\times d}$ have rows $k_r^\top,q_r^\top,v_r^\top$, and let $D_\beta=\mathrm{diag}(\beta_r)$.
+\item Cumulative log-decay (\texttt{cum\_\allowbreak{}decay}, \texttt{:360}):
+\end{itemize}
+
+\[
+\gamma_r=\sum_{s=1}^{r}g_s,\qquad \Gamma_r=e^{\gamma_r},\qquad D_\Gamma=\mathrm{diag}(\Gamma_r).
+\]
+
+$\Gamma_r$ is the total decay from the start of the chunk up to and including position $r$.
+
+\textbf{Pseudo-values.} Write the update as $S_r=\alpha_rS_{r-1}+k_ru_r^\top$ with $u_r=\beta_r(v_r-\alpha_rS_{r-1}^\top k_r)$. This $u_r$ is exactly the code's per-token \texttt{delta}, called \texttt{v\_\allowbreak{}new} in the chunked code. Unrolling within the chunk gives
+
+\[
+S_r=\Gamma_rS_0+\sum_{j=1}^{r}\frac{\Gamma_r}{\Gamma_j}\,k_ju_j^\top. \tag{$\star$}
+\]
+
+The state at position $r$ is the decayed chunk-start state plus every in-chunk write, each decayed from its own position to $r$.
+
+\textbf{The triangular system.} Substituting $(\star)$ at $r-1$ into the definition of $u_r$ gives a linear system for all the $u$'s at once:
+
+\[
+(I+L)\,U=D_\beta V-D_\beta D_\Gamma K S_0,\qquad L_{rj}=\begin{cases}\beta_r\frac{\Gamma_r}{\Gamma_j}\,k_r^\top k_j & j<r\\ 0 & j\ge r\end{cases}.
+\]
+
+Each pseudo-value equals its raw $\beta$-weighted value, minus what the chunk-start state already predicts, minus what earlier writes in the same chunk already predict. $I+L$ is unit lower triangular, so it is invertible and the solution is unique.
+
+The code maps onto this as follows:
+
+{\small
+\begin{xltabular}{\linewidth}{@{}>{\raggedright\arraybackslash\hsize=0.696\hsize}X>{\raggedright\arraybackslash\hsize=1.304\hsize}X@{}}
+\toprule
+\textbf{Quantity} & \textbf{Code} \\
+\midrule
+\endhead
+$M_{rj}=\Gamma_r/\Gamma_j$ for $j\le r$, else 0 & \texttt{pairwise\_\allowbreak{}decay}, \texttt{:365-\allowbreak{}367} (strictly upper entries masked to $-\infty$ before \texttt{exp}) \\
+$(D_\beta KK^\top)\odot M$ & \texttt{ut\_\allowbreak{}system}, \texttt{:370} \\
+$D_\beta D_\Gamma K$ & \texttt{decayed\_\allowbreak{}k\_\allowbreak{}beta}, \texttt{:372} \\
+$(I+L)^{-1}D_\beta V$ & \texttt{new\_\allowbreak{}values}, \texttt{:381} \\
+$(I+L)^{-1}D_\beta D_\Gamma K$ & \texttt{k\_\allowbreak{}cumdecay}, \texttt{:382} \\
+$U$ = \texttt{new\_\allowbreak{}values} $-$ \texttt{k\_\allowbreak{}cumdecay} $\cdot S_0$ & \texttt{:407} \\
+\bottomrule
+\end{xltabular}}
+
+
+Both solves use \texttt{solve\_\allowbreak{}triangular(\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{},\allowbreak{} upper=\allowbreak{}False,\allowbreak{} unitriangular=\allowbreak{}True)}. With \texttt{unitriangular=\allowbreak{}True} the diagonal $\beta_r\lVert k_r\rVert^2$ of \texttt{ut\_\allowbreak{}system} is ignored and treated as 1, so the matrix actually inverted is exactly $I+L$. The \texttt{torch.\allowbreak{}export} branch makes this explicit: it sets \texttt{ut\_\allowbreak{}system =\allowbreak{} -\allowbreak{}tril(\allowbreak{}ut\_\allowbreak{}system,\allowbreak{} -\allowbreak{}1)} $=-L$, builds $(I+L)^{-1}$ by row-wise forward substitution, and adds $I$ (\texttt{:384-\allowbreak{}390}). The code comments call this the ``UT transform'' (\texttt{:374-\allowbreak{}377}). Its relation to the WY representation in the DeltaNet chunkwise literature is \textbf{[unverified]} here.
+
+\textbf{Outputs.} From $(\star)$, $o_r=S_r^\top q_r$, so
+
+\[
+O=D_\Gamma QS_0+\big[(QK^\top)\odot M\big]\,U .
+\]
+
+Each output is the read of the decayed chunk-start state plus a causal, decay-weighted attention over the chunk's pseudo-values, including position $r$ itself. In code:
+
+\begin{itemize}
+\item $D_\Gamma Q$ is \texttt{query * cum\_\allowbreak{}decay.\allowbreak{}exp(\allowbreak{})} (\texttt{:399}); the ``inter-chunk'' read is \texttt{query @ last\_\allowbreak{}recurrent\_\allowbreak{}state} (\texttt{:408}).
+\item $(QK^\top)\odot M$ is \texttt{intra\_\allowbreak{}chunk\_\allowbreak{}attn} (\texttt{:371}, computed before the rescaling at \texttt{:399}). The sum is formed at \texttt{:409}.
+\end{itemize}
+
+\textbf{Inter-chunk state update.}
+
+\[
+S_C=\Gamma_CS_0+\sum_{j=1}^{C}\frac{\Gamma_C}{\Gamma_j}\,k_ju_j^\top=\Gamma_CS_0+\big(\mathrm{diag}(\Gamma_C/\Gamma_j)\,K\big)^\top U .
+\]
+
+The state handed to the next chunk is the chunk-start state decayed across the whole chunk, plus every pseudo-value write decayed to the chunk end. In code: \texttt{key * exp(\allowbreak{}cum\_\allowbreak{}decay[-\allowbreak{}1] -\allowbreak{} cum\_\allowbreak{}decay)} (\texttt{:400}), \texttt{chunk\_\allowbreak{}decay} $=\Gamma_C$ (\texttt{:401}), and \texttt{last\_\allowbreak{}recurrent\_\allowbreak{}state * chunk\_\allowbreak{}decay + key\textasciicircum{}T @ v\_\allowbreak{}new} (\texttt{:411}).
+
+\textbf{Why it equals the recurrence.}
+
+\begin{itemize}
+\item $(\star)$ is exact unrolling.
+\item The $u$'s are the unique solution of the triangular system.
+\item The output and end-of-chunk state are $(\star)$ evaluated at $r$ and at $C$.
+\item Sequence padding to a multiple of 64 uses $q=k=v=0$, $\beta=0$ and $g=0$ (\texttt{:337-\allowbreak{}339}). That makes padded positions identity steps: $\alpha=1$, no write, $u=0$. So they change neither real outputs nor the final state, and they are sliced off at \texttt{:417}.
+\end{itemize}
+
+Hence chunked and recurrent kernels agree up to floating-point rounding. Both kernels cast to fp32 internally (\texttt{:324-\allowbreak{}327}, \texttt{:444-\allowbreak{}447}). On random inputs ($T=150$, 3 chunks, 3 heads) the two kernels agreed to $2.5\times10^{-7}$, and both matched a direct implementation of the boxed formula (Appendix A).
+
+\subsection*{4.7 Which code path runs, and kernel replacement}
+\addcontentsline{toc}{subsection}{4.7 Which code path runs, and kernel replacement}
+
+{\small
+\begin{xltabular}{\linewidth}{@{}>{\raggedright\arraybackslash\hsize=1.017\hsize}X>{\raggedright\arraybackslash\hsize=1.017\hsize}X>{\raggedright\arraybackslash\hsize=0.966\hsize}X@{}}
+\toprule
+\textbf{Situation} & \textbf{Conv} & \textbf{Delta rule} \\
+\midrule
+\endhead
+Prefill, empty cache (\texttt{hid/\allowbreak{}model.\allowbreak{}py:prefill}) & \texttt{update\_\allowbreak{}conv\_\allowbreak{}state} stores the last 4 inputs, then \texttt{causal\_\allowbreak{}conv1d\_\allowbreak{}fn} (\texttt{:571-\allowbreak{}586}) & \texttt{torch\_\allowbreak{}chunk\_\allowbreak{}gated\_\allowbreak{}delta\_\allowbreak{}rule}, $S_0=0$ (\texttt{:625-\allowbreak{}636}) \\
+Several tokens on an existing cache (\texttt{score}, \texttt{extend}, \texttt{attention\_\allowbreak{}mass}) & the cached 4 columns are concatenated in front, then \texttt{causal\_\allowbreak{}conv1d\_\allowbreak{}fn} (\texttt{cache\_\allowbreak{}utils.\allowbreak{}py:1107}; \texttt{:576-\allowbreak{}586}) & chunked kernel with \texttt{initial\_\allowbreak{}state} = cached $S$ (\texttt{:610}, \texttt{:625}) \\
+One token on an existing cache (each \texttt{generate} step) & \texttt{causal\_\allowbreak{}conv1d\_\allowbreak{}update}, in place (\texttt{:560-\allowbreak{}569}) & \texttt{torch\_\allowbreak{}recurrent\_\allowbreak{}gated\_\allowbreak{}delta\_\allowbreak{}rule} (\texttt{:611-\allowbreak{}623}) \\
+\bottomrule
+\end{xltabular}}
+
+
+The four functions are wrapped by \texttt{use\_\allowbreak{}kernel\_\allowbreak{}func\_\allowbreak{}from\_\allowbreak{}hub\_\allowbreak{}with\_\allowbreak{}fallback} (\texttt{:235}, \texttt{:255}, \texttt{:286}, \texttt{:423}). The priority order (\texttt{hub\_\allowbreak{}kernels.\allowbreak{}py:990-\allowbreak{}1020}) is:
+
+\begin{enumerate}
+\item a Hugging Face Hub kernel, if requested;
+\item the original package: \texttt{fla.\allowbreak{}ops.\allowbreak{}gated\_\allowbreak{}delta\_\allowbreak{}rule.\allowbreak{}chunk\_\allowbreak{}gated\_\allowbreak{}delta\_\allowbreak{}rule} / \texttt{fused\_\allowbreak{}recurrent\_\allowbreak{}gated\_\allowbreak{}delta\_\allowbreak{}rule} (\texttt{hub\_\allowbreak{}kernels.\allowbreak{}py:70-\allowbreak{}71}), or \texttt{causal\_\allowbreak{}conv1d};
+\item the PyTorch reference.
+\end{enumerate}
+
+In the project venv, neither \texttt{flash-\allowbreak{}linear-\allowbreak{}attention} (\texttt{fla}) nor \texttt{causal\_\allowbreak{}conv1d} nor \texttt{kernels} is installed (no such packages in \texttt{site-\allowbreak{}packages}). Every call therefore uses the PyTorch reference, and transformers logs the fallback warning (\texttt{hub\_\allowbreak{}kernels.\allowbreak{}py:1042-\allowbreak{}1048}). The class-level \texttt{use\_\allowbreak{}kernel\_\allowbreak{}forward\_\allowbreak{}from\_\allowbreak{}hub(\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{})} and \texttt{use\_\allowbreak{}kernelized\_\allowbreak{}func(\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{})} decorators are no-ops without \texttt{kernels} (\texttt{hub\_\allowbreak{}kernels.\allowbreak{}py:749-\allowbreak{}759}). Whether \texttt{fla} is installed on Colab runs is \textbf{[unverified]}.
+
+\texttt{GateRecorder} (\texttt{hid/\allowbreak{}model.\allowbreak{}py:240-\allowbreak{}281}) wraps the module-level names \texttt{torch\_\allowbreak{}chunk\_\allowbreak{}gated\_\allowbreak{}delta\_\allowbreak{}rule} and \texttt{torch\_\allowbreak{}recurrent\_\allowbreak{}gated\_\allowbreak{}delta\_\allowbreak{}rule} (\texttt{hid/\allowbreak{}model.\allowbreak{}py:259-\allowbreak{}269}). Those names are bound to whichever implementation the decorator chose, and the GDN forward looks them up at call time. So the recorder sees $(g,\beta,k)$ on either path. Two details:
+
+\begin{itemize}
+\item It records \texttt{key} \textbf{after} the head repeat (\texttt{:606-\allowbreak{}608}, irrelevant for 2B) and \textbf{before} L2 normalization, then normalizes it itself with \texttt{F.\allowbreak{}normalize} (\texttt{hid/\allowbreak{}model.\allowbreak{}py:266}).
+\item Its keys are therefore exactly unit-norm, whereas the model's keys have $\lVert k\rVert^2=s/(s+10^{-6})$ (\S{}4.2 Step 4).
+\end{itemize}
+
+\subsection*{4.8 State size}
+\addcontentsline{toc}{subsection}{4.8 State size}
+
+The two per-layer GDN states, in shapes as cached:
+
+\begin{itemize}
+\item \texttt{recurrent\_\allowbreak{}states[0]}: shape $(B,16,128,128)$, i.e. $H d_k d_v=262{,}144$ numbers per layer. It is always \textbf{fp32}. The kernels upcast to fp32 and return the state without casting back (\texttt{:325}, \texttt{:414}, \texttt{:445}, \texttt{:480}), and the cache allocates \texttt{zeros\_\allowbreak{}like} of what it receives (\texttt{cache\_\allowbreak{}utils.\allowbreak{}py:1074}, \texttt{cache\_\allowbreak{}utils.\allowbreak{}py:1133}). The config key \texttt{mamba\_\allowbreak{}ssm\_\allowbreak{}dtype: float32} is not read; the code reaches fp32 on its own.
+\item \texttt{conv\_\allowbreak{}states[0]}: shape $(B,6144,4)$, in the model dtype (\texttt{cache\_\allowbreak{}utils.\allowbreak{}py:1059-\allowbreak{}1066}, \texttt{cache\_\allowbreak{}utils.\allowbreak{}py:1110-\allowbreak{}1112}). It holds the last 4 \textbf{pre-conv, pre-activation} projections $m_{t-3},\dots,m_t$ (they are stored before the conv, at \texttt{:572}).
+\begin{itemize}
+\item Only the newest 3 columns affect the future. The decode update concatenates 4 stored + 1 new column, convolves without padding, and keeps the last output, which uses columns 2 to 5 (\texttt{:246-\allowbreak{}249}). The multi-token path does the same through left context (\texttt{:576-\allowbreak{}586}).
+\item So the oldest stored column is dead: changing it changes no output (Appendix A).
+\item The live conv state is $(K-1)\times 6144=18{,}432$ numbers per layer.
+\end{itemize}
+\end{itemize}
+
+Totals for the 18 GDN layers, per sequence, in fp32:
+
+{\small
+\begin{xltabular}{\linewidth}{@{}>{\raggedright\arraybackslash\hsize=0.964\hsize}X>{\raggedright\arraybackslash\hsize=0.679\hsize}X>{\raggedright\arraybackslash\hsize=1.357\hsize}X@{}}
+\toprule
+\textbf{Piece} & \textbf{Numbers} & \textbf{Bytes (fp32)} \\
+\midrule
+\endhead
+recurrent $S$ & $18\times262{,}144=4{,}718{,}592$ & 18,874,368 B = \textbf{18.87 MB} (18.0 MiB) \\
+conv, as stored ($\times4$ columns) & $18\times24{,}576=442{,}368$ & 1,769,472 B = 1.77 MB \\
+conv, live ($\times3$ columns) & $18\times18{,}432=331{,}776$ & 1,327,104 B = 1.33 MB \\
+\textbf{total stored} & 5,160,960 & \textbf{20.64 MB} (19.69 MiB) \\
+\bottomrule
+\end{xltabular}}
+
+
+For scale, the KV cache costs $6\times2\times2\times256=6{,}144$ numbers per token, i.e. 24,576 B per token in fp32 (\S{}5.6). The entire recurrent GDN memory therefore costs the same as the KV cache of exactly $18{,}874{,}368/24{,}576=768$ tokens, or 840 tokens including the stored conv state. \emph{Derived.}
+
+\section*{5. The full-attention (``gated attention'') layer}
+\addcontentsline{toc}{section}{5. The full-attention (``gated attention'') layer}
+
+This section follows \texttt{Qwen3\_\allowbreak{}5Attention}, \texttt{:735-\allowbreak{}807}, used at layers 3, 7, 11, 15, 19 and 23.
+
+\subsection*{5.1 Heads and shapes}
+\addcontentsline{toc}{subsection}{5.1 Heads and shapes}
+
+{\small
+\begin{xltabular}{\linewidth}{@{}>{\raggedright\arraybackslash\hsize=0.977\hsize}X>{\raggedright\arraybackslash\hsize=0.558\hsize}X>{\raggedright\arraybackslash\hsize=1.465\hsize}X@{}}
+\toprule
+\textbf{Parameter} & \textbf{Shape} & \textbf{Role} \\
+\midrule
+\endhead
+\texttt{q\_\allowbreak{}proj.\allowbreak{}weight} & [4096, 2048] & $8$ heads $\times$ (256 query + 256 gate) (\texttt{:747-\allowbreak{}749}) \\
+\texttt{k\_\allowbreak{}proj.\allowbreak{}weight}, \texttt{v\_\allowbreak{}proj.\allowbreak{}weight} & [512, 2048] each & $2$ KV heads $\times$ 256 (\texttt{:750-\allowbreak{}755}) \\
+\texttt{o\_\allowbreak{}proj.\allowbreak{}weight} & [2048, 2048] & output (\texttt{:756-\allowbreak{}758}) \\
+\texttt{q\_\allowbreak{}norm.\allowbreak{}weight}, \texttt{k\_\allowbreak{}norm.\allowbreak{}weight} & [256] each & per-head RMSNorm, $(1+w)$ form (\texttt{:759-\allowbreak{}760}) \\
+\bottomrule
+\end{xltabular}}
+
+
+This is grouped-query attention with \texttt{num\_\allowbreak{}key\_\allowbreak{}value\_\allowbreak{}groups} $=8/2=4$ (\texttt{:743}). Query head $h$ uses KV head $\kappa(h)=\lfloor h/4\rfloor$, because \texttt{repeat\_\allowbreak{}kv} expands each KV head 4 times consecutively (\texttt{:698-\allowbreak{}707}). The softmax scale is $1/\sqrt{256}=1/16$ (\texttt{:744}).
+
+\subsection*{5.2 Query/key normalization}
+\addcontentsline{toc}{subsection}{5.2 Query/key normalization}
+
+\[
+\hat q_{t,h}=\mathrm{RMSNorm}_{w_q}\big(q_{t,h}\big),\qquad \hat k_{t,g}=\mathrm{RMSNorm}_{w_k}\big(k_{t,g}\big)\qquad(\text{over the 256 coordinates of each head}).
+\]
+
+Each query and key head vector is RMS-normalized and rescaled by $(1+w)$ \emph{before} RoPE (\texttt{:778-\allowbreak{}779}). One weight vector is shared by all heads. This bounds the attention logits' scale by the learned $(1+w)$.
+
+\subsection*{5.3 RoPE: partial, with a degenerate multimodal layout}
+\addcontentsline{toc}{subsection}{5.3 RoPE: partial, with a degenerate multimodal layout}
+
+\begin{itemize}
+\item \textbf{Rotary dimension.} $d_r=\mathrm{int}(256\times0.25)=64$ (\texttt{:167-\allowbreak{}169}).
+\item \textbf{Frequencies.} $\omega_j=\theta^{-2j/64}$ for $j=0,\dots,31$, with $\theta=10^7$ (\texttt{:173}).
+\item \textbf{Layout.} cos and sin are built as $[\cos(p\omega);\cos(p\omega)]\in\mathbb R^{64}$ (\texttt{:186-\allowbreak{}199}).
+\item \textbf{Rotation.} \texttt{apply\_\allowbreak{}rotary\_\allowbreak{}pos\_\allowbreak{}emb} rotates only the first 64 coordinates and passes the other 192 through unchanged (\texttt{:684-\allowbreak{}694}).
+\end{itemize}
+
+Splitting a head vector as $x=(x_a,x_b,x_c)$ with $x_a,x_b\in\mathbb R^{32}$ and $x_c\in\mathbb R^{192}$:
+
+\[
+R_p\,x=\big(x_a\odot\cos p\omega-x_b\odot\sin p\omega,\;\; x_b\odot\cos p\omega+x_a\odot\sin p\omega,\;\; x_c\big).
+\]
+
+Coordinates $i$ and $i+32$ of the first 64 are rotated together at angle $p\,\omega_i$ (``rotate-half'' pairing, \texttt{:652-\allowbreak{}656}). The remaining 75\% of each head carries no position at all. Consequently:
+
+\[
+(R_t\hat q)^\top(R_s\hat k)=f\big(t-s;\hat q_{a,b},\hat k_{a,b}\big)+\hat q_c^\top\hat k_c .
+\]
+
+The attention logit is a relative-position-dependent term from 64 dimensions plus a purely content-based term from 192 dimensions. \emph{Derived.}
+
+\textbf{Multimodal RoPE (mRoPE) reduces to ordinary RoPE for text.}
+
+\begin{itemize}
+\item Position ids have 4 rows: row 0 holds text positions (used for the mask), and rows 1-3 hold the T/H/W positions (\texttt{:1245-\allowbreak{}1257}).
+\item For text, all rows equal \texttt{arange(\allowbreak{}past,\allowbreak{} past+T)} (\texttt{:1247-\allowbreak{}1249}). The project passes 2-D position ids, which are broadcast the same way (\texttt{:1250-\allowbreak{}1251}).
+\item \texttt{recomposition\_\allowbreak{}frequencies} (\texttt{:190-\allowbreak{}199}) assigns frequency slots $\equiv1\pmod 3$ (11 of them) to H and $\equiv2\pmod 3$ (10) to W, keeping T elsewhere. That matches \texttt{mrope\_\allowbreak{}section} = [11, 11, 10], which sums to 32.
+\item Since the three position rows are equal for text, the reassignment changes nothing. The result is standard 1-D RoPE on 64 dimensions.
+\end{itemize}
+
+With the default rope type, \texttt{attention\_\allowbreak{}scaling} = 1 (\texttt{:171}). No length extrapolation is applied. Whether the model was trained to the nominal \texttt{max\_\allowbreak{}position\_\allowbreak{}embeddings} = 262,144 is \textbf{[unverified]}.
+
+\subsection*{5.4 Causal softmax attention}
+\addcontentsline{toc}{subsection}{5.4 Causal softmax attention}
+
+\[
+a_{t,h}=\sum_{s\le t}\frac{\exp\!\big(\tfrac1{16}(R_t\hat q_{t,h})^\top(R_s\hat k_{s,\kappa(h)})\big)}{\sum_{s'\le t}\exp\!\big(\tfrac1{16}(R_t\hat q_{t,h})^\top(R_{s'}\hat k_{s',\kappa(h)})\big)}\;v_{s,\kappa(h)}\in\mathbb R^{256}.
+\]
+
+Each query head forms a softmax-weighted average of the values of its KV head over all past and current positions. The mask is causal (\texttt{create\_\allowbreak{}causal\_\allowbreak{}mask}, \texttt{:1270}). The eager path computes the softmax in fp32 (\texttt{:727}). The project uses SDPA by default (\texttt{hid/\allowbreak{}model.\allowbreak{}py:46}) and switches to eager only to read attention weights (\texttt{hid/\allowbreak{}model.\allowbreak{}py:216}).
+
+\subsection*{5.5 The output gate}
+\addcontentsline{toc}{subsection}{5.5 The output gate}
+
+\[
+\mathrm{Attn}(u)_t=W_o\Big([a_{t,0};\dots;a_{t,7}]\odot\sigma\big(G_t\big)\Big),\qquad [\,\tilde q_{t,h}\,;\,G_{t,h}\,]=(W_q u_t)[512h:512h+512],
+\]
+
+where $\tilde q_{t,h}$ is the pre-norm query and $G_{t,h}\in\mathbb R^{256}$ the gate for head $h$. \texttt{q\_\allowbreak{}proj} outputs twice the query width, reshaped to $(\ldots,8,512)$ and split in half along the last axis (\texttt{:773-\allowbreak{}776}). So the weight rows are interleaved per head: rows $512h..512h{+}255$ are the query of head $h$ and rows $512h{+}256..512h{+}511$ are its gate.
+
+The concatenated attention output is multiplied elementwise by $\sigma(G_t)\in(0,1)^{2048}$ before $W_o$ (\texttt{:803-\allowbreak{}806}). The gate is therefore \textbf{per channel} (256 numbers per head), not one scalar per head. It is computed from the current token's normalized input only. It lets each token scale down, or switch off, what it reads from memory. The flag \texttt{attn\_\allowbreak{}output\_\allowbreak{}gate: true} in \texttt{config.\allowbreak{}json} is never consulted; the doubled \texttt{q\_\allowbreak{}proj} is unconditional (\texttt{:747-\allowbreak{}749}). In parameters, the gates cost $6\times 4{,}194{,}304=25{,}165{,}824$.
+
+\subsection*{5.6 KV cache}
+\addcontentsline{toc}{subsection}{5.6 KV cache}
+
+\texttt{past\_\allowbreak{}key\_\allowbreak{}values.\allowbreak{}update(\allowbreak{}key\_\allowbreak{}states,\allowbreak{} value\_\allowbreak{}states,\allowbreak{} layer\_\allowbreak{}idx)} (\texttt{:785-\allowbreak{}786}) appends to a \texttt{DynamicLayer} by concatenation along the sequence axis (\texttt{cache\_\allowbreak{}utils.\allowbreak{}py:135-\allowbreak{}136}). What is stored:
+
+\begin{itemize}
+\item \textbf{Keys}: shape $(B,2,t,256)$, \emph{after} \texttt{k\_\allowbreak{}norm} and \emph{after} RoPE (RoPE is applied at \texttt{:783}, before the cache update).
+\item \textbf{Values}: shape $(B,2,t,256)$.
+\end{itemize}
+
+The query gate and queries are not cached. The cache length used for default positions and masks comes from the first attention layer, layer 3 (\texttt{cache\_\allowbreak{}utils.\allowbreak{}py:1532-\allowbreak{}1554}; \texttt{:1247}). Because stored keys are already rotated, a new query must be rotated by its own absolute position.
+
+\section*{6. Inference as a dynamical system}
+\addcontentsline{toc}{section}{6. Inference as a dynamical system}
+
+\subsection*{6.1 State}
+\addcontentsline{toc}{subsection}{6.1 State}
+
+Let $\mathcal G=\{0,1,2,4,5,6,\dots,22\}$ (18 GDN layers) and $\mathcal A=\{3,7,11,15,19,23\}$ (6 attention layers). After processing token $t$, everything the model carries forward is
+
+\[
+x_t=\Big(\big\{S^{(\ell)}_t,\;c^{(\ell)}_t\big\}_{\ell\in\mathcal G},\;\big\{K^{(\ell)}_{\le t},\;V^{(\ell)}_{\le t}\big\}_{\ell\in\mathcal A},\;t\Big),
+\]
+
+where:
+
+\begin{itemize}
+\item $S^{(\ell)}_t\in\mathbb R^{16\times128\times128}$;
+\item $c^{(\ell)}_t=(m^{(\ell)}_{t-2},m^{(\ell)}_{t-1},m^{(\ell)}_t)\in\mathbb R^{6144\times3}$ is the live conv window of pre-conv projections;
+\item $K^{(\ell)}_{\le t},V^{(\ell)}_{\le t}\in\mathbb R^{2\times t\times256}$.
+\end{itemize}
+
+This is exactly the content of \texttt{DynamicCache} (\S{}4.8, \S{}5.6), plus the position counter $t$. The counter is needed because RoPE rotates the new query by its absolute position against already-rotated cached keys. No other quantity survives between tokens: the residual stream $h^{[\ell]}_t$ is recomputed for each new token.
+
+\subsection*{6.2 Transition and closed loop}
+\addcontentsline{toc}{subsection}{6.2 Transition and closed loop}
+
+\[
+\big(x_t,\;z_t\big)=\Phi_\theta\big(x_{t-1},\;y_t\big),\qquad y_{t+1}\sim\mathrm{softmax}(z_t/\tau).
+\]
+
+One forward pass reads the previous state and the current token, writes the new state, and emits logits. Sampling the next token from those logits and feeding it back closes the loop.
+
+The logits depend on $(x_{t-1},y_t)$, not on $x_t$ alone, because the readouts need the current queries. In automata terms this is a Mealy machine. Teacher forcing (\texttt{hid/\allowbreak{}model.\allowbreak{}py:score}) runs the same map open-loop on a given reply.
+
+Per GDN layer, the update inside $\Phi_\theta$ is a \textbf{linear time-varying system in $S$}, whose coefficients are produced by the input:
+
+\[
+S^{(\ell)}_t=A^{(\ell)}_t\,S^{(\ell)}_{t-1}+B^{(\ell)}_t,\qquad A_t=\alpha_t(I-\beta_tk_tk_t^\top),\quad B_t=\beta_tk_tv_t^\top,
+\]
+
+with $(\alpha_t,\beta_t,k_t,v_t)$ functions of $u^{[\ell]}_{t-3..t}$. Each attention layer instead appends $(R_t\hat k_t,v_t)$ to an ever-growing list.
+
+\textbf{Dimension count.}
+
+\begin{itemize}
+\item The fixed part has $18\times(262{,}144+18{,}432)=5{,}050{,}368$ numbers.
+\item The growing part adds $6{,}144$ numbers per token.
+\end{itemize}
+
+So over unbounded horizons the hybrid is not a finite-dimensional system. \emph{Derived.}
+
+\subsection*{6.3 Fading memory (GDN) versus eidetic memory (KV)}
+\addcontentsline{toc}{subsection}{6.3 Fading memory (GDN) versus eidetic memory (KV)}
+
+\textbf{GDN: fixed size, fading, and input-selective.} From \S{}4.4, a write made at time $j$ reaches time $t$ multiplied by $\Phi(t,j)=A_t\cdots A_{j+1}$, so that
+
+\[
+\Big(\prod_{s=j+1}^{t}\alpha_s(1-\beta_s)\Big)\lVert D\rVert_F\;\le\;\lVert\Phi(t,j)D\rVert_F\;\le\;\Big(\prod_{s=j+1}^{t}\alpha_s\Big)\lVert D\rVert_F .
+\]
+
+The influence of an old token decays at least as fast as the product of the $\alpha$'s. It decays faster, by up to a factor $(1-\beta_s)$ per step, when later keys align with what it wrote. It never becomes exactly zero (\S{}4.3). \emph{Derived}: the bounds are $\sigma_{\min}(A_s)\ge\alpha_s(1-\beta_s)$ and $\sigma_{\max}(A_s)=\alpha_s$. The memory's size is fixed regardless of $t$.
+
+\textbf{KV: growing and verbatim.} Every past $(R_s\hat k_s,v_s)$ is stored exactly. Whether it is \emph{used} is decided at read time by the softmax, which can put weight close to 1 on a token of any age. There is no forced decay. Position enters only through the 64 rotary dimensions, and the 192 position-free dimensions allow purely content-addressed recall.
+
+\textbf{Reference timescales.} This is the only part of the note that reads tensor values: \texttt{A\_\allowbreak{}log} and \texttt{dt\_\allowbreak{}bias}, 16 numbers each per layer. At zero decay input ($a_t=0$), the half-life is $n_{1/2}=\ln2/(e^{A_{\log}}\mathrm{softplus}(\delta))$:
+
+{\small
+\begin{xltabular}{\linewidth}{@{}>{\raggedright\arraybackslash\hsize=3.500\hsize}X>{\raggedright\arraybackslash\hsize=1.167\hsize}X>{\raggedright\arraybackslash\hsize=0.667\hsize}X>{\raggedright\arraybackslash\hsize=0.667\hsize}X>{\raggedright\arraybackslash\hsize=0.667\hsize}X>{\raggedright\arraybackslash\hsize=0.667\hsize}X>{\raggedright\arraybackslash\hsize=0.667\hsize}X>{\raggedright\arraybackslash\hsize=0.667\hsize}X>{\raggedright\arraybackslash\hsize=0.667\hsize}X>{\raggedright\arraybackslash\hsize=0.667\hsize}X@{}}
+\toprule
+\textbf{GDN layer} & \textbf{0} & \textbf{1} & \textbf{2} & \textbf{4} & \textbf{5} & \textbf{6} & \textbf{8} & \textbf{9} & \textbf{10} \\
+\midrule
+\endhead
+median $n_{1/2}$ (tokens) & 369 & 1.2 & 7.8 & 84 & 241 & 6.2 & 12.6 & 46 & 20 \\
+max $n_{1/2}$ (tokens) & $5.7\times10^7$ & 6886 & 604 & 2874 & 965 & 776 & 1804 & 1403 & 567 \\
+\bottomrule
+\end{xltabular}}
+
+
+{\small
+\begin{xltabular}{\linewidth}{@{}>{\raggedright\arraybackslash\hsize=3.684\hsize}X>{\raggedright\arraybackslash\hsize=0.702\hsize}X>{\raggedright\arraybackslash\hsize=0.702\hsize}X>{\raggedright\arraybackslash\hsize=0.702\hsize}X>{\raggedright\arraybackslash\hsize=0.702\hsize}X>{\raggedright\arraybackslash\hsize=0.702\hsize}X>{\raggedright\arraybackslash\hsize=0.702\hsize}X>{\raggedright\arraybackslash\hsize=0.702\hsize}X>{\raggedright\arraybackslash\hsize=0.702\hsize}X>{\raggedright\arraybackslash\hsize=0.702\hsize}X@{}}
+\toprule
+\textbf{GDN layer} & \textbf{12} & \textbf{13} & \textbf{14} & \textbf{16} & \textbf{17} & \textbf{18} & \textbf{20} & \textbf{21} & \textbf{22} \\
+\midrule
+\endhead
+median $n_{1/2}$ (tokens) & 552 & 16 & 16 & 6.6 & 13 & 30 & 16 & 3.8 & 7.9 \\
+max $n_{1/2}$ (tokens) & 1638 & 607 & 1180 & 979 & 1024 & 948 & 617 & 452 & 1082 \\
+\bottomrule
+\end{xltabular}}
+
+
+``Median'' is the lower median of the 16 heads, as \texttt{torch.\allowbreak{}median} returns. The per-head minimum is below 2 tokens in every layer. These numbers describe the gate \emph{at a particular input}, not the actual gates: the realized $\alpha_t$ depend on $a_t=W_au_t$. \texttt{GateRecorder} together with \texttt{transport.\allowbreak{}halflife} measures the actual ones. What the table does show is that the 16 heads of a layer span timescales from about one token to hundreds or thousands. Layer 0 has a head that essentially does not decay at $a=0$.
+
+\subsection*{6.4 Contrast with a pure sliding-window transformer}
+\addcontentsline{toc}{subsection}{6.4 Contrast with a pure sliding-window transformer}
+
+A sliding-window attention layer with window $W$ stores only $\{(k_s,v_s)\}_{s=t-W+1}^{t}$. Its state is fixed-size, like GDN's, but it behaves as a \textbf{shift register}, i.e. a finite-impulse-response memory:
+
+\begin{itemize}
+\item a token younger than $W$ is available verbatim;
+\item a token older than $W$ has exactly zero direct influence at that layer;
+\item older information survives only if it was re-encoded into in-window keys and values of later tokens, giving a receptive field of at most $L(W-1)+1$ tokens across $L$ layers.
+\end{itemize}
+
+GDN is the opposite trade-off: an \textbf{infinite-impulse-response} memory.
+
+\begin{itemize}
+\item Every past token keeps a nonzero but geometrically fading influence, at an input-dependent rate.
+\item Writes are compressed into a $128\times128$ matrix per head, so storage is lossy through interference (rank $\le128$) rather than through truncation.
+\end{itemize}
+
+Qwen3.5-2B has no sliding-window layers. Its 6 global-attention layers supply the verbatim, unbounded memory that both a pure GDN stack and a pure sliding-window stack lack.
+
+\subsection*{6.5 D1: linear transport of a state difference}
+\addcontentsline{toc}{subsection}{6.5 D1: linear transport of a state difference}
+
+Take two runs, $a$ and $b$, of the same GDN head. Subtracting their updates gives the exact identity
+
+\[
+\Delta S_t:=S^a_t-S^b_t=A^a_t\,\Delta S_{t-1}+\big(A^a_t-A^b_t\big)S^b_{t-1}+\big(B^a_t-B^b_t\big).
+\]
+
+The difference propagates through run $a$'s transition. It also picks up two ``input-mismatch'' terms whenever the two runs feed this layer different gates, keys or values. \emph{Derived.}
+
+\textbf{D1.} If the layer sees the same $(\alpha_t,\beta_t,k_t,v_t)$ in both runs for $t>t_0$, the mismatch terms vanish:
+
+\[
+\Delta S_t=\alpha_t\big(I-\beta_tk_tk_t^\top\big)\Delta S_{t-1},\qquad \Delta S_T=\Phi(T,t_0)\,\Delta S_{t_0}.
+\]
+
+The difference then evolves \emph{linearly and autonomously}: it is carried by the same matrices that drive the state and does not depend on the values or on either run's actual state. This is the update stated in \texttt{hid/\allowbreak{}transport.\allowbreak{}py:3-\allowbreak{}6}.
+
+\textbf{When does the D1 hypothesis hold?} $\alpha_t,\beta_t$ depend only on the current layer input $u_t$, while $k_t,v_t$ depend on $u_{t-3..t}$ through the conv (\S{}4.2). So:
+
+\begin{itemize}
+\item \textbf{Matching inputs.} Suppose the layer inputs agree for $t>t_0$ but the conv windows at $t_0$ differ. Then $\alpha,\beta$ agree at once. $k,v$ differ for at most the first $K-1=3$ steps ($t_0+1,\dots,t_0+3$), while old projections are still in the window. D1 holds for every step $t\ge t_0+4$, and for every $t\ge t_0+1$ if the conv windows also agree.
+\item \textbf{Layer 0 is exact under teacher forcing.} Its input is $u_t=\mathrm{RMSNorm}(E_{y_t,:})$, a function of the token alone, so identical reply tokens give identical gates and $v$'s.
+\begin{itemize}
+\item The project's prompts all end with the same template suffix (\texttt{enable\_\allowbreak{}thinking=\allowbreak{}False}, \texttt{hid/\allowbreak{}model.\allowbreak{}py:82}; \texttt{chat\_\allowbreak{}template.\allowbreak{}jinja}, last lines).
+\item Tokenizing it shows the last four prompt tokens are always \texttt{<think>}, \texttt{\textbackslash{}n\textbackslash{}n}, \texttt{</\allowbreak{}think>}, \texttt{\textbackslash{}n\textbackslash{}n}.
+\item Layer 0's conv state is a function of those four tokens, so it is \emph{identical} across any two prompts.
+\item Hence D1 is exact for layer 0 from the first reply token on. \emph{Derived.}
+\end{itemize}
+\item \textbf{Layers $\ell\ge1$.} Inputs differ after a patch, because upstream GDN outputs change and, in the swapped caches, the attention KVs differ. D1 then describes only the \emph{state-carried} part of the difference. The two mismatch terms are what it leaves out.
+\end{itemize}
+
+\subsection*{6.6 D2: splitting the log-norm into decay and erase}
+\addcontentsline{toc}{subsection}{6.6 D2: splitting the log-norm into decay and erase}
+
+Assume $\lVert k_t\rVert=1$. Then $(I-\beta kk^\top)^2=I-\beta(2-\beta)kk^\top$, so
+
+\[
+\big\lVert A_tD\big\rVert_F^2=\alpha_t^2\Big(\lVert D\rVert_F^2-\beta_t(2-\beta_t)\,\lVert k_t^\top D\rVert^2\Big).
+\]
+
+A step shrinks the Frobenius norm uniformly by $\alpha_t$. It shrinks it further only through the component of $D$ that lies along the current key. Taking logs and summing D1 over $t=t_0+1,\dots,T$:
+
+\[
+\log\lVert\Delta S_T\rVert_F-\log\lVert\Delta S_{t_0}\rVert_F=\underbrace{\sum_t g_t}_{\text{decay}}+\underbrace{\sum_t\tfrac12\log\!\big(1-\beta_t(2-\beta_t)\,c_t^2\big)}_{\text{erase}},\qquad c_t=\frac{\lVert k_t^\top\Delta S_{t-1}\rVert}{\lVert\Delta S_{t-1}\rVert_F}\in[0,1].
+\]
+
+The log-shrinkage of the difference splits exactly into two parts:
+
+\begin{itemize}
+\item a \textbf{decay} part that depends only on the forget gates and is the same for every perturbation;
+\item an \textbf{erase} part that depends on how well each new key aligns with the perturbation, measured by $c_t$.
+\end{itemize}
+
+$\alpha$ cancels in $c_t$ because it is a scalar. Each erase term lies in $[\log(1-\beta_t),\,0]$, which gives back the two-sided bound of \S{}6.3. \emph{Derived.} This is \texttt{hid/\allowbreak{}transport.\allowbreak{}py:7-\allowbreak{}9}.
+
+If keys are only approximately unit-norm, as in the model ($\lVert k\rVert^2=s/(s+10^{-6})$), the exact factor is $1-\beta\lVert k\rVert^2(2-\beta\lVert k\rVert^2)\hat c^2$, with $\hat c$ the alignment to the unit key. That differs from the unit-key formula by $O(10^{-6}/s)$. \emph{Derived.}
+
+\textbf{How \texttt{hid/\allowbreak{}transport.\allowbreak{}py} implements it} (\texttt{transport}, \texttt{hid/\allowbreak{}transport.\allowbreak{}py:21-\allowbreak{}58}):
+
+\begin{itemize}
+\item It never forms $\Delta S_t$ directly. It keeps the \textbf{direction} $D_t=\Delta S_t/\lVert\Delta S_t\rVert_F$, normalizing it at start (\texttt{transport.\allowbreak{}py:32-\allowbreak{}35}).
+\item At each step it:
+\begin{itemize}
+\item computes $k_t^\top D$ and $c_t=\lVert k_t^\top D\rVert$ (\texttt{transport.\allowbreak{}py:43-\allowbreak{}44});
+\item applies $I-\beta_tk_tk_t^\top$, omitting the scalar $\alpha_t$ (\texttt{transport.\allowbreak{}py:45});
+\item re-normalizes to unit Frobenius norm (\texttt{transport.\allowbreak{}py:46});
+\item accumulates $g_t$ into \texttt{decay} (\texttt{transport.\allowbreak{}py:47}) and $\tfrac12\log(1-\beta_t(2-\beta_t)c_t^2)$ into \texttt{erase} via \texttt{log1p}, with the argument clamped at $1-10^{-12}$ (\texttt{transport.\allowbreak{}py:48}).
+\end{itemize}
+\item The final log-norm is $\log n_0+\sum\text{decay}+\sum\text{erase}$ (\texttt{transport.\allowbreak{}py:51}).
+\end{itemize}
+
+By construction, decay + erase equals the exact log-norm change. Renormalizing avoids the underflow a direct fp32 product would hit: in the random check of Appendix A, $\prod\alpha(1-\beta)$ reached $e^{-160}$. Computation is fp64 on CPU and fp32 on GPU (\texttt{transport.\allowbreak{}py:29}). Heads of all 18 GDN layers can be stacked along the head axis ($18\times16=288$ heads) in one pass.
+
+Inputs come from \texttt{GateRecorder}: $g=\log\alpha$, $\beta$, and unit-normalized $k$ (\texttt{hid/\allowbreak{}model.\allowbreak{}py:263-\allowbreak{}267}). Which run's gates a script feeds in is decided in \texttt{scripts/\allowbreak{}e2\_\allowbreak{}drift.\allowbreak{}py}, which this note did not audit.
+
+\subsection*{6.7 What the patching experiment swaps}
+\addcontentsline{toc}{subsection}{6.7 What the patching experiment swaps}
+
+\texttt{four\_\allowbreak{}caches} (\texttt{hid/\allowbreak{}measure.\allowbreak{}py:39-\allowbreak{}44}) builds four caches:
+
+\begin{itemize}
+\item $F$ and $A$ are full-prompt caches (\texttt{prefill}, \texttt{hid/\allowbreak{}model.\allowbreak{}py:129-\allowbreak{}137}).
+\item $G$ = \texttt{with\_\allowbreak{}gdn}($A$-cache, $F$'s GDN states).
+\item $K$ = \texttt{with\_\allowbreak{}gdn}($F$-cache, $A$'s GDN states).
+\end{itemize}
+
+\texttt{gdn\_\allowbreak{}states} (\texttt{hid/\allowbreak{}model.\allowbreak{}py:158-\allowbreak{}160}) takes, for each of the 18 GDN layers, \texttt{recurrent\_\allowbreak{}states[0]} (shape $(1,16,128,128)$, fp32) and \texttt{conv\_\allowbreak{}states[0]} (shape $(1,6144,4)$, model dtype, i.e. fp32 since the project loads fp32, \texttt{hid/\allowbreak{}model.\allowbreak{}py:45}). \texttt{with\_\allowbreak{}gdn} deep-copies the recipient cache and substitutes those tensors (\texttt{hid/\allowbreak{}model.\allowbreak{}py:163-\allowbreak{}168}).
+
+In the notation of \S{}6.1, the $G$ run is restarted from the hybrid state
+
+\[
+x^{G}_{n}=\Big(\{S^{(\ell),F}_{n_F},\,c^{(\ell),F}_{n_F}\}_{\ell\in\mathcal G},\;\{K^{(\ell),A}_{\le n_A},V^{(\ell),A}_{\le n_A}\}_{\ell\in\mathcal A},\;n_A\Big).
+\]
+
+It continues from $F$'s fading memory, $A$'s verbatim memory, and $A$'s position counter. $n_F$ and $n_A$ are the two prompt lengths.
+
+Facts that follow from the code:
+
+\begin{enumerate}
+\item \textbf{Swapping across different prompt lengths is well defined.} The GDN states carry no position index, and positions for the reply come from the KV owner's cache length (\texttt{cache\_\allowbreak{}utils.\allowbreak{}py:1532-\allowbreak{}1554}; \texttt{score} passes them explicitly, \texttt{hid/\allowbreak{}model.\allowbreak{}py:182-\allowbreak{}185}).
+\item \textbf{What is swapped is the state after the whole prompt.} That is $S_n$ and the pre-conv window $(m_{n-3},\dots,m_n)$ of the last prompt token. Only $(m_{n-2},m_{n-1},m_n)$ can affect the reply (\S{}4.8).
+\item \textbf{The layer-0 conv swap is a no-op} (\S{}6.5). The layer-0 recurrent state still differs, because it integrates the whole prompt.
+\item \textbf{The first reply token is never scored.} Its distribution is computed during prefill, before any patch (\texttt{hid/\allowbreak{}model.\allowbreak{}py:131-\allowbreak{}135}), so all scored comparisons start at the second reply token.
+\item \textbf{Which kernel continues from the patch.} Teacher-forced scoring (\texttt{score}) feeds the reply as one multi-token call on the patched cache, so the patched $S$ enters the chunked kernel as \texttt{initial\_\allowbreak{}state}. Sampling from a patched cache (\texttt{sample} with \texttt{cache}) goes through \texttt{generate}, which runs token by token through \texttt{causal\_\allowbreak{}conv1d\_\allowbreak{}update} and the recurrent kernel (\S{}4.7). The two compute the same recurrence (\S{}4.6).
+\end{enumerate}
+
+\section*{7. Parameter count}
+\addcontentsline{toc}{section}{7. Parameter count}
+
+All counts are from the safetensors header shapes. Total tensor bytes, 4,548,144,832, match \texttt{total\_\allowbreak{}size} in \texttt{model.\allowbreak{}safetensors.\allowbreak{}index.\allowbreak{}json} exactly.
+
+{\small
+\begin{xltabular}{\linewidth}{@{}>{\raggedright\arraybackslash\hsize=2.296\hsize}X>{\raggedright\arraybackslash\hsize=0.561\hsize}X>{\raggedright\arraybackslash\hsize=0.306\hsize}X>{\raggedright\arraybackslash\hsize=0.867\hsize}X>{\raggedright\arraybackslash\hsize=0.969\hsize}X@{}}
+\toprule
+\textbf{Component} & \textbf{Per layer} & \textbf{Layers} & \textbf{Total} & \textbf{Share of text model} \\
+\midrule
+\endhead
+Embedding $E$ (tied with LM head; counted once) & $248{,}320\times2048$ & 1 & 508,559,360 & 27.02\% \\
+GDN mixers & 21,061,792 & 18 & 379,112,256 & 20.15\% \\
+Attention mixers & 14,680,576 & 6 & 88,083,456 & 4.68\% \\
+MLPs & 37,748,736 & 24 & 905,969,664 & 48.14\% \\
+Block RMSNorms (input + post-attention) & 4,096 & 24 & 98,304 & 0.005\% \\
+Final RMSNorm & 2,048 & 1 & 2,048 & 0.0001\% \\
+\textbf{Text model (what runs)} &  &  & \textbf{1,881,825,088} & 100\% \\
+Vision tower (dropped) &  &  & 331,416,576 &  \\
+MTP head (dropped) &  &  & 60,828,160 &  \\
+\textbf{Everything in the checkpoint} &  &  & \textbf{2,274,069,824} &  \\
+\bottomrule
+\end{xltabular}}
+
+
+Breakdown of one GDN mixer (21,061,792 parameters):
+
+{\small
+\begin{xltabular}{\linewidth}{@{}>{\raggedright\arraybackslash\hsize=1.048\hsize}X>{\raggedright\arraybackslash\hsize=0.952\hsize}X@{}}
+\toprule
+\textbf{Tensor} & \textbf{Count} \\
+\midrule
+\endhead
+\texttt{in\_\allowbreak{}proj\_\allowbreak{}qkv} & 12,582,912 \\
+\texttt{in\_\allowbreak{}proj\_\allowbreak{}z} & 4,194,304 \\
+\texttt{out\_\allowbreak{}proj} & 4,194,304 \\
+\texttt{in\_\allowbreak{}proj\_\allowbreak{}a} & 32,768 \\
+\texttt{in\_\allowbreak{}proj\_\allowbreak{}b} & 32,768 \\
+\texttt{conv1d} & 24,576 \\
+\texttt{norm} & 128 \\
+\texttt{A\_\allowbreak{}log} & 16 \\
+\texttt{dt\_\allowbreak{}bias} & 16 \\
+\bottomrule
+\end{xltabular}}
+
+
+Breakdown of one attention mixer (14,680,576 parameters):
+
+{\small
+\begin{xltabular}{\linewidth}{@{}>{\raggedright\arraybackslash\hsize=1.617\hsize}X>{\raggedright\arraybackslash\hsize=0.383\hsize}X@{}}
+\toprule
+\textbf{Tensor} & \textbf{Count} \\
+\midrule
+\endhead
+\texttt{q\_\allowbreak{}proj} (half of it is the output gate) & 8,388,608 \\
+\texttt{o\_\allowbreak{}proj} & 4,194,304 \\
+\texttt{k\_\allowbreak{}proj} & 1,048,576 \\
+\texttt{v\_\allowbreak{}proj} & 1,048,576 \\
+\texttt{q\_\allowbreak{}norm} & 256 \\
+\texttt{k\_\allowbreak{}norm} & 256 \\
+\bottomrule
+\end{xltabular}}
+
+
+Breakdown of one MLP (37,748,736 parameters): \texttt{gate\_\allowbreak{}proj}, \texttt{up\_\allowbreak{}proj} and \texttt{down\_\allowbreak{}proj}, each $6144\times2048=12{,}582{,}912$.
+
+Remarks:
+
+\begin{itemize}
+\item All RMSNorm weights together (block, final, q/k and gated) total 105,728.
+\item Without the embedding, the text model has 1,373,265,728 parameters.
+\item In the fp32 the project uses, the text weights occupy $1{,}881{,}825{,}088\times4\ \text{B}\approx7.53$ GB. In bf16 the checkpoint's text tensors take 3,763,655,360 B.
+\item ``2B'' corresponds to neither 1.88B (text) nor 2.27B (all); how Qwen rounds the name is \textbf{[unverified]}.
+\item The GDN mixers have 4.3$\times$ the parameters of the attention mixers.
+\item Almost half of all text parameters sit in the MLPs.
+\end{itemize}
+
+\section*{8. Glossary and code index}
+\addcontentsline{toc}{section}{8. Glossary and code index}
+
+\subsection*{8.1 Symbols}
+\addcontentsline{toc}{subsection}{8.1 Symbols}
+
+{\small
+\begin{xltabular}{\linewidth}{@{}>{\raggedright\arraybackslash\hsize=0.447\hsize}X>{\raggedright\arraybackslash\hsize=1.342\hsize}X>{\raggedright\arraybackslash\hsize=1.211\hsize}X@{}}
+\toprule
+\textbf{Symbol} & \textbf{Meaning} & \textbf{Size (2B)} \\
+\midrule
+\endhead
+$y_t$ & token at position $t$ &  \\
+$E$ & embedding = LM head (tied) & $248{,}320\times2048$ \\
+$h^{[\ell]}_t$ & residual stream entering layer $\ell$ & 2048 \\
+$u^{[\ell]}_t$ & normalized input to layer $\ell$'s mixer & 2048 \\
+$\mathcal G,\ \mathcal A$ & GDN layer indices, attention layer indices & 18, 6 \\
+$H$ & GDN heads (key = value heads) & 16 \\
+$d_k,d_v$ & GDN key and value head widths & 128, 128 \\
+$m_t$ & pre-conv projection $W_{qkv}u_t$ & 6144 \\
+$c_t$ & conv state: last pre-conv projections & $6144\times3$ live ($\times4$ stored) \\
+$q_{t,h},k_{t,h},v_{t,h}$ & GDN query (unit$/\sqrt{128}$), key (unit), value & 128 each \\
+$\beta_{t,h}$ & write strength $\sigma(W_bu_t)_h$ & scalar in $(0,1)$ \\
+$g_{t,h}$ & log-decay $-e^{A_{\log,h}}\mathrm{softplus}(a_{t,h}+\delta_h)$ & scalar $<0$ \\
+$\alpha_{t,h}$ & decay $e^{g_{t,h}}$ & scalar in $(0,1)$ \\
+$A_{\log},\ \delta$ & \texttt{A\_\allowbreak{}log}, \texttt{dt\_\allowbreak{}bias} & 16 each \\
+$S_{t,h}$ & GDN state (rows = key, cols = value) & $128\times128$ \\
+$A_t,\ B_t$ & transition $\alpha(I-\beta kk^\top)$, input $\beta kv^\top$ & $128\times128$ \\
+$\Phi(t,j)$ & state-transition product $A_t\cdots A_{j+1}$ & $128\times128$ \\
+$o_{t,h}$ & GDN readout $S^\top q$ & 128 \\
+$z_t$ & GDN output gate pre-activation & 2048 \\
+$w_n$ & gated-RMSNorm scale (shared across heads) & 128 \\
+$C,\ \gamma_r,\ \Gamma_r$ & chunk size; cumulative log-decay; its exponential & 64 \\
+$u_r$, $U$ & pseudo-values (\texttt{delta} / \texttt{v\_\allowbreak{}new}) & 128 / $C\times128$ \\
+$L$ & strictly lower part of the UT system & $C\times C$ \\
+$\hat q,\hat k$ & RMS-normed attention query/key & 256 \\
+$R_p$ & partial RoPE at position $p$ (first 64 dims) &  \\
+$\omega_j$ & RoPE frequencies $\theta^{-2j/64}$, $\theta=10^7$ & 32 \\
+$\kappa(h)$ & KV head of query head $h$: $\lfloor h/4\rfloor$ &  \\
+$G_t$ & attention output-gate pre-activation & $8\times256$ \\
+$K^{(\ell)}_{\le t},V^{(\ell)}_{\le t}$ & KV cache of attention layer $\ell$ & $2\times t\times256$ each \\
+$x_t$ & full inference state (\S{}6.1) & $5{,}050{,}368+6{,}144\,t$ numbers, plus the counter $t$ \\
+$\Delta S$, $D$, $c_t$ & state difference; its unit direction; key alignment &  \\
+\bottomrule
+\end{xltabular}}
+
+
+\subsection*{8.2 Where things are in the code}
+\addcontentsline{toc}{subsection}{8.2 Where things are in the code}
+
+{\small
+\begin{xltabular}{\linewidth}{@{}>{\raggedright\arraybackslash\hsize=1.000\hsize}X>{\raggedright\arraybackslash\hsize=1.000\hsize}X@{}}
+\toprule
+\textbf{Topic} & \textbf{Location} \\
+\midrule
+\endhead
+Config defaults, \texttt{layer\_\allowbreak{}types} from \texttt{full\_\allowbreak{}attention\_\allowbreak{}interval} & \texttt{configuration\_\allowbreak{}qwen3\_\allowbreak{}5.\allowbreak{}py:82-\allowbreak{}117} \\
+Text RoPE (frequencies, mRoPE layout) & \texttt{modeling\_\allowbreak{}qwen3\_\allowbreak{}5.\allowbreak{}py:135-\allowbreak{}199} \\
+Gated RMSNorm ($w$, fp32) & \texttt{:203-\allowbreak{}220} \\
+Padding mask for GDN inputs & \texttt{:223-\allowbreak{}232}, \texttt{:543}; \texttt{masking\_\allowbreak{}utils.\allowbreak{}py:1443-\allowbreak{}1473} \\
+Causal conv: decode / prefill & \texttt{:235-\allowbreak{}252} / \texttt{:255-\allowbreak{}275} \\
+\texttt{l2norm} & \texttt{:280-\allowbreak{}283} \\
+Chunked delta rule & \texttt{:286-\allowbreak{}420} \\
+Recurrent delta rule & \texttt{:423-\allowbreak{}483} \\
+GDN module: init / forward & \texttt{:490-\allowbreak{}533} / \texttt{:536-\allowbreak{}649} \\
+RoPE application (partial) & \texttt{:652-\allowbreak{}695} \\
+GQA expansion, eager attention & \texttt{:698-\allowbreak{}732} \\
+Gated attention module & \texttt{:735-\allowbreak{}807} \\
+SwiGLU MLP & \texttt{:810-\allowbreak{}823} \\
+RMSNorm $(1+w)$ & \texttt{:826-\allowbreak{}844} \\
+Decoder block & \texttt{:847-\allowbreak{}900} \\
+Init (zeros for RMSNorm, \texttt{A\_\allowbreak{}log}, \texttt{dt\_\allowbreak{}bias}), ignored \texttt{mtp} keys & \texttt{:903-\allowbreak{}931} \\
+Text model: embedding, positions, masks, layer loop, final norm & \texttt{:1208-\allowbreak{}1293} \\
+\texttt{Qwen3\_\allowbreak{}5ForCausalLM}, tied head, ignored keys & \texttt{:1661-\allowbreak{}1734} \\
+Auto-class mapping, text-config swap, prefix rename & \texttt{modeling\_\allowbreak{}auto.\allowbreak{}py:875}; \texttt{auto\_\allowbreak{}factory.\allowbreak{}py:399-\allowbreak{}405}; \texttt{conversion\_\allowbreak{}mapping.\allowbreak{}py:1121} \\
+KV cache layer & \texttt{cache\_\allowbreak{}utils.\allowbreak{}py:103-\allowbreak{}193} \\
+GDN cache layer (conv + recurrent) & \texttt{cache\_\allowbreak{}utils.\allowbreak{}py:922-\allowbreak{}1134} \\
+Layer-type to cache-class map; \texttt{DynamicCache} & \texttt{cache\_\allowbreak{}utils.\allowbreak{}py:1264-\allowbreak{}1283}; \texttt{cache\_\allowbreak{}utils.\allowbreak{}py:1770-\allowbreak{}1858} \\
+Kernel fallback order & \texttt{hub\_\allowbreak{}kernels.\allowbreak{}py:990-\allowbreak{}1050} \\
+Project: load, prompt, prefill, swap, score, gate recorder & \texttt{hid/\allowbreak{}model.\allowbreak{}py:45-\allowbreak{}62,\allowbreak{} 81-\allowbreak{}84,\allowbreak{} 129-\allowbreak{}137,\allowbreak{} 158-\allowbreak{}168,\allowbreak{} 175-\allowbreak{}188,\allowbreak{} 240-\allowbreak{}281} \\
+Project: four caches & \texttt{hid/\allowbreak{}measure.\allowbreak{}py:39-\allowbreak{}44} \\
+Project: D1/D2 transport, half-life & \texttt{hid/\allowbreak{}transport.\allowbreak{}py:21-\allowbreak{}58,\allowbreak{} 61-\allowbreak{}63} \\
+\bottomrule
+\end{xltabular}}
+
+
+\section*{Appendix A. Numerical checks run for this note}
+\addcontentsline{toc}{section}{Appendix A. Numerical checks run for this note}
+
+All checks used small random tensors and the functions from the installed \texttt{modeling\_\allowbreak{}qwen3\_\allowbreak{}5.\allowbreak{}py} and \texttt{hid/\allowbreak{}transport.\allowbreak{}py}. No model weights were involved, apart from the \texttt{A\_\allowbreak{}log}/\texttt{dt\_\allowbreak{}bias} read for \S{}6.3.
+
+\begin{enumerate}
+\item \textbf{Chunked vs recurrent kernels.} $T=150$ (3 chunks with padding), 3 heads, $d_k=16$, $d_v=8$, random $S_0$. Max output difference $2.5\times10^{-7}$; max final-state difference $1.8\times10^{-7}$ (fp32 internal precision).
+\item \textbf{Recurrent kernel vs the boxed formula.} Implemented directly: $S_t=\alpha(I-\beta kk^\top)S_{t-1}+\beta kv^\top$, $o=S^\top q$, with $q,k$ normalized as in Step 4. Agreement to $5\times10^{-8}$.
+\item \textbf{Dead conv column.} In \texttt{causal\_\allowbreak{}conv1d\_\allowbreak{}update}, adding 100 to the oldest stored column changed the output by exactly 0. Adding 1 to the second column changed it by 2.03.
+\item \textbf{D2 identity.} For 3 heads over 200 steps, direct propagation of $\Delta S$ and \texttt{transport(\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{})} gave the same $\log\lVert\Delta S_T\rVert_F$ to $10^{-14}$.
+\end{enumerate}
+
+\section*{Appendix B. What could not be verified from these files}
+\addcontentsline{toc}{section}{Appendix B. What could not be verified from these files}
+
+\begin{itemize}
+\item Training data, objectives, context length actually trained, and the meaning of ``2B''.
+\item Why the designers chose the 3:1 GDN-to-attention ratio, partial RoPE, $\theta=10^7$, per-channel output gates, 16/16 GDN heads in this size, or the $(1+w)$ versus $w$ norm conventions.
+\item The purpose and training of the MTP head; that it serves multi-token prediction or speculative decoding is inferred from names only.
+\item Correspondence to the notation and algorithms of the Gated DeltaNet / DeltaNet papers (the $d_v\times d_k$ convention, the WY representation, $\beta\in(0,2)$ variants).
+\item Whether \texttt{flash-\allowbreak{}linear-\allowbreak{}attention} is installed in Colab runs. In the local venv it is not.
+\end{itemize}
+
+\end{document}

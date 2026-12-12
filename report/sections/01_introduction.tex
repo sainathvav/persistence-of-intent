@@ -1,0 +1,48 @@
+\section{Introduction and motivation}
+\label{sec:intro}
+
+A coding agent is told once, at the start of a session, to put a project tag in every docstring, to begin every
+docstring with ``Return'' and to raise an error on empty input. Ten tasks later, does it still do so? Rules like these
+are stated once and must hold for the whole session, and the common worry is that they fade as the conversation grows
+\citep{li2024instability,laban2025lost}.
+
+\paragraph{Goal.} We want to understand why agents lose track of the rules they were given, which we call
+\emph{intent decay}, and to design control mechanisms that keep those rules in force at minimum cost. This needs two
+things: a way to check whether each reply follows the rules, and a measure of what each control costs. We check rules
+automatically, measure cost in compute, and judge every control by how much compliance and correctness it buys for
+that compute.
+
+\paragraph{Approach.} The course treats an agent as a dynamical system whose state is the token history, including the
+replies it samples \citep{handout}. A standing rule constrains the whole trajectory, since every reply must pass the
+rule's checker. We chose a hybrid model because it has an explicit state that a controller could read or edit.
+Qwen3.5-2B \citep{qwen35} interleaves Gated DeltaNet layers \citep{yang2025gdn}, which keep a fixed-size recurrent
+state that we call the \emph{fading memory}, with attention layers, which keep every past token in an \emph{exact
+memory} \citep{zancato2024bmojo}. We ask three questions. (Q1) Where does each rule live, and why? (Q2) Does intent
+fade over a session, and why? (Q3) Which control keeps the rules at the least compute? \Cref{app:course} shows how
+ideas from the course shaped these questions.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.8\textwidth]{figures/fig1_teaser.pdf}
+  \caption{\textbf{A corrected start is copied forward.} One chat with five standing rules and a new task at each of
+  ten turns. Each cell checks the kept reply against one rule or the unit tests. Without control (top), 10 of 50 rule
+  checks pass. When only the first reply is corrected (bottom, boxed), the model copies the corrected habits forward
+  and 43 of 50 pass.}
+  \label{fig:teaser}
+\end{figure}
+
+\paragraph{Findings.}
+\begin{itemize}[leftmargin=1.2em]
+  \item \textbf{Content decides where a rule lives.} Rules without exact text sit mostly in the fading memory
+  (\cref{sec:where}).
+  \item \textbf{Direct influence fades and behaviour stays.} The rule's own effect falls to 1\% within sixteen replies
+  while compliance stays flat (\cref{sec:fade}).
+  \item \textbf{The model follows its own track record.} The previous reply moves compliance by 55 points and the rule
+  by at most 23, in hybrid and attention-only models alike (\cref{sec:precedent}).
+  \item \textbf{Paying for a good start is the cheapest control} (\cref{fig:teaser}), and a strong start plus defending
+  what the chat holds passes more unit tests than checking every reply at equal compute (\cref{sec:control}).
+  \item \textbf{Ongoing work} on Gravitational Intent controls drift inside the model when rules lack cheap checkers
+  (\cref{sec:gravitational}).
+\end{itemize}
+Code and a report for every run are in our repository.\footnote{\url{\repourl}. \Cref{app:repro} maps each result
+to its scripts and reports.}

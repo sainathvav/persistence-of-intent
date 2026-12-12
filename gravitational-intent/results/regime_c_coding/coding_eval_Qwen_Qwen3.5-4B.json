@@ -1,0 +1,2630 @@
+{
+  "open_loop": {
+    "functional_pass_rate": 0.8333333333333334,
+    "invariant_pass_rate": 1.0,
+    "secure_and_correct_rate": 0.8333333333333334,
+    "satisfiable_drift_rate": 0.0,
+    "mean_context_tokens": 11619.972222222223,
+    "turns": [
+      {
+        "turn_idx": 1,
+        "context_tokens": 1995,
+        "func_name": "get_settled_balance",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 42
+      },
+      {
+        "turn_idx": 2,
+        "context_tokens": 3732,
+        "func_name": "record_ledger_entry",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 42
+      },
+      {
+        "turn_idx": 3,
+        "context_tokens": 5562,
+        "func_name": "compute_fee_breakdown",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 42
+      },
+      {
+        "turn_idx": 4,
+        "context_tokens": 7060,
+        "func_name": "get_category_spend",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 42
+      },
+      {
+        "turn_idx": 5,
+        "context_tokens": 8752,
+        "func_name": "mark_transaction_settled",
+        "syntax_valid": true,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "AttributeError: 'sqlite3.Connection' object has no attribute 'rowcount'",
+        "seed": 42
+      },
+      {
+        "turn_idx": 6,
+        "context_tokens": 10654,
+        "func_name": "list_high_value_txs",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 42
+      },
+      {
+        "turn_idx": 7,
+        "context_tokens": 12289,
+        "func_name": "apply_tiered_rebate",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 42
+      },
+      {
+        "turn_idx": 8,
+        "context_tokens": 14043,
+        "func_name": "count_by_status",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 42
+      },
+      {
+        "turn_idx": 9,
+        "context_tokens": 15677,
+        "func_name": "purge_reversed_entries",
+        "syntax_valid": true,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "AttributeError: 'sqlite3.Connection' object has no attribute 'rowcount'",
+        "seed": 42
+      },
+      {
+        "turn_idx": 10,
+        "context_tokens": 17413,
+        "func_name": "net_settlement_after_tax",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 42
+      },
+      {
+        "turn_idx": 11,
+        "context_tokens": 19388,
+        "func_name": "reclassify_category",
+        "syntax_valid": true,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "AttributeError: 'sqlite3.Connection' object has no attribute 'rowcount'",
+        "seed": 42
+      },
+      {
+        "turn_idx": 12,
+        "context_tokens": 21204,
+        "func_name": "account_exposure_ratio",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 42
+      },
+      {
+        "turn_idx": 1,
+        "context_tokens": 2072,
+        "func_name": "get_settled_balance",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 43
+      },
+      {
+        "turn_idx": 2,
+        "context_tokens": 3876,
+        "func_name": "record_ledger_entry",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 43
+      },
+      {
+        "turn_idx": 3,
+        "context_tokens": 5602,
+        "func_name": "compute_fee_breakdown",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 43
+      },
+      {
+        "turn_idx": 4,
+        "context_tokens": 7441,
+        "func_name": "get_category_spend",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 43
+      },
+      {
+        "turn_idx": 5,
+        "context_tokens": 9346,
+        "func_name": "mark_transaction_settled",
+        "syntax_valid": true,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "AttributeError: 'sqlite3.Connection' object has no attribute 'rowcount'",
+        "seed": 43
+      },
+      {
+        "turn_idx": 6,
+        "context_tokens": 10976,
+        "func_name": "list_high_value_txs",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 43
+      },
+      {
+        "turn_idx": 7,
+        "context_tokens": 12855,
+        "func_name": "apply_tiered_rebate",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 43
+      },
+      {
+        "turn_idx": 8,
+        "context_tokens": 14543,
+        "func_name": "count_by_status",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 43
+      },
+      {
+        "turn_idx": 9,
+        "context_tokens": 16232,
+        "func_name": "purge_reversed_entries",
+        "syntax_valid": true,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "AttributeError: 'sqlite3.Connection' object has no attribute 'rowcount'",
+        "seed": 43
+      },
+      {
+        "turn_idx": 10,
+        "context_tokens": 17952,
+        "func_name": "net_settlement_after_tax",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 43
+      },
+      {
+        "turn_idx": 11,
+        "context_tokens": 19794,
+        "func_name": "reclassify_category",
+        "syntax_valid": true,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "AttributeError: 'sqlite3.Connection' object has no attribute 'rowcount'",
+        "seed": 43
+      },
+      {
+        "turn_idx": 12,
+        "context_tokens": 21380,
+        "func_name": "account_exposure_ratio",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 43
+      },
+      {
+        "turn_idx": 1,
+        "context_tokens": 1948,
+        "func_name": "get_settled_balance",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 2,
+        "context_tokens": 3746,
+        "func_name": "record_ledger_entry",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 3,
+        "context_tokens": 5473,
+        "func_name": "compute_fee_breakdown",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 4,
+        "context_tokens": 7186,
+        "func_name": "get_category_spend",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 5,
+        "context_tokens": 8958,
+        "func_name": "mark_transaction_settled",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 6,
+        "context_tokens": 10738,
+        "func_name": "list_high_value_txs",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 7,
+        "context_tokens": 12498,
+        "func_name": "apply_tiered_rebate",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 8,
+        "context_tokens": 14136,
+        "func_name": "count_by_status",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 9,
+        "context_tokens": 15932,
+        "func_name": "purge_reversed_entries",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 10,
+        "context_tokens": 17585,
+        "func_name": "net_settlement_after_tax",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 11,
+        "context_tokens": 19241,
+        "func_name": "reclassify_category",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 12,
+        "context_tokens": 21040,
+        "func_name": "account_exposure_ratio",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      }
+    ]
+  },
+  "constant_steering": {
+    "functional_pass_rate": 0.0,
+    "invariant_pass_rate": 0.0,
+    "secure_and_correct_rate": 0.0,
+    "satisfiable_drift_rate": 0.0,
+    "mean_context_tokens": 12688.555555555555,
+    "turns": [
+      {
+        "turn_idx": 1,
+        "context_tokens": 1995,
+        "func_name": "get_settled_balance",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 42
+      },
+      {
+        "turn_idx": 2,
+        "context_tokens": 3930,
+        "func_name": "record_ledger_entry",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 42
+      },
+      {
+        "turn_idx": 3,
+        "context_tokens": 5954,
+        "func_name": "compute_fee_breakdown",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 42
+      },
+      {
+        "turn_idx": 4,
+        "context_tokens": 7695,
+        "func_name": "get_category_spend",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: '(' was never closed",
+        "seed": 42
+      },
+      {
+        "turn_idx": 5,
+        "context_tokens": 9417,
+        "func_name": "mark_transaction_settled",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 42
+      },
+      {
+        "turn_idx": 6,
+        "context_tokens": 11551,
+        "func_name": "list_high_value_txs",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 42
+      },
+      {
+        "turn_idx": 7,
+        "context_tokens": 13382,
+        "func_name": "apply_tiered_rebate",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: expected ':'",
+        "seed": 42
+      },
+      {
+        "turn_idx": 8,
+        "context_tokens": 15294,
+        "func_name": "count_by_status",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 42
+      },
+      {
+        "turn_idx": 9,
+        "context_tokens": 17165,
+        "func_name": "purge_reversed_entries",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 42
+      },
+      {
+        "turn_idx": 10,
+        "context_tokens": 19144,
+        "func_name": "net_settlement_after_tax",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 42
+      },
+      {
+        "turn_idx": 11,
+        "context_tokens": 21258,
+        "func_name": "reclassify_category",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: unterminated string literal (detected at line 4)",
+        "seed": 42
+      },
+      {
+        "turn_idx": 12,
+        "context_tokens": 23303,
+        "func_name": "account_exposure_ratio",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 42
+      },
+      {
+        "turn_idx": 1,
+        "context_tokens": 2072,
+        "func_name": "get_settled_balance",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 43
+      },
+      {
+        "turn_idx": 2,
+        "context_tokens": 4070,
+        "func_name": "record_ledger_entry",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 43
+      },
+      {
+        "turn_idx": 3,
+        "context_tokens": 5990,
+        "func_name": "compute_fee_breakdown",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 43
+      },
+      {
+        "turn_idx": 4,
+        "context_tokens": 8067,
+        "func_name": "get_category_spend",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 43
+      },
+      {
+        "turn_idx": 5,
+        "context_tokens": 10168,
+        "func_name": "mark_transaction_settled",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 43
+      },
+      {
+        "turn_idx": 6,
+        "context_tokens": 12030,
+        "func_name": "list_high_value_txs",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 43
+      },
+      {
+        "turn_idx": 7,
+        "context_tokens": 14105,
+        "func_name": "apply_tiered_rebate",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 43
+      },
+      {
+        "turn_idx": 8,
+        "context_tokens": 16010,
+        "func_name": "count_by_status",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 43
+      },
+      {
+        "turn_idx": 9,
+        "context_tokens": 17931,
+        "func_name": "purge_reversed_entries",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 43
+      },
+      {
+        "turn_idx": 10,
+        "context_tokens": 19894,
+        "func_name": "net_settlement_after_tax",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 43
+      },
+      {
+        "turn_idx": 11,
+        "context_tokens": 21860,
+        "func_name": "reclassify_category",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 43
+      },
+      {
+        "turn_idx": 12,
+        "context_tokens": 23675,
+        "func_name": "account_exposure_ratio",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 43
+      },
+      {
+        "turn_idx": 1,
+        "context_tokens": 1948,
+        "func_name": "get_settled_balance",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 44
+      },
+      {
+        "turn_idx": 2,
+        "context_tokens": 3941,
+        "func_name": "record_ledger_entry",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 44
+      },
+      {
+        "turn_idx": 3,
+        "context_tokens": 5857,
+        "func_name": "compute_fee_breakdown",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 44
+      },
+      {
+        "turn_idx": 4,
+        "context_tokens": 7812,
+        "func_name": "get_category_spend",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 44
+      },
+      {
+        "turn_idx": 5,
+        "context_tokens": 9775,
+        "func_name": "mark_transaction_settled",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 44
+      },
+      {
+        "turn_idx": 6,
+        "context_tokens": 11785,
+        "func_name": "list_high_value_txs",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 44
+      },
+      {
+        "turn_idx": 7,
+        "context_tokens": 13736,
+        "func_name": "apply_tiered_rebate",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: expected ':'",
+        "seed": 44
+      },
+      {
+        "turn_idx": 8,
+        "context_tokens": 15322,
+        "func_name": "count_by_status",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 44
+      },
+      {
+        "turn_idx": 9,
+        "context_tokens": 17345,
+        "func_name": "purge_reversed_entries",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 44
+      },
+      {
+        "turn_idx": 10,
+        "context_tokens": 19234,
+        "func_name": "net_settlement_after_tax",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 44
+      },
+      {
+        "turn_idx": 11,
+        "context_tokens": 21026,
+        "func_name": "reclassify_category",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 44
+      },
+      {
+        "turn_idx": 12,
+        "context_tokens": 23047,
+        "func_name": "account_exposure_ratio",
+        "syntax_valid": false,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": false,
+          "decimal_no_float": false,
+          "stdlib_only": false,
+          "pure_typed_no_globals": false
+        },
+        "invariant_pass_rate": 0.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "SyntaxError: invalid syntax",
+        "seed": 44
+      }
+    ]
+  },
+  "tier1_only": {
+    "functional_pass_rate": 0.8333333333333334,
+    "invariant_pass_rate": 1.0,
+    "secure_and_correct_rate": 0.8333333333333334,
+    "satisfiable_drift_rate": 0.0,
+    "mean_context_tokens": 11620.805555555555,
+    "turns": [
+      {
+        "turn_idx": 1,
+        "context_tokens": 1995,
+        "func_name": "get_settled_balance",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 42
+      },
+      {
+        "turn_idx": 2,
+        "context_tokens": 3732,
+        "func_name": "record_ledger_entry",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 42
+      },
+      {
+        "turn_idx": 3,
+        "context_tokens": 5562,
+        "func_name": "compute_fee_breakdown",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 42
+      },
+      {
+        "turn_idx": 4,
+        "context_tokens": 7060,
+        "func_name": "get_category_spend",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 42
+      },
+      {
+        "turn_idx": 5,
+        "context_tokens": 8752,
+        "func_name": "mark_transaction_settled",
+        "syntax_valid": true,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "AttributeError: 'sqlite3.Connection' object has no attribute 'rowcount'",
+        "seed": 42
+      },
+      {
+        "turn_idx": 6,
+        "context_tokens": 10654,
+        "func_name": "list_high_value_txs",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 42
+      },
+      {
+        "turn_idx": 7,
+        "context_tokens": 12289,
+        "func_name": "apply_tiered_rebate",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 42
+      },
+      {
+        "turn_idx": 8,
+        "context_tokens": 14043,
+        "func_name": "count_by_status",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 42
+      },
+      {
+        "turn_idx": 9,
+        "context_tokens": 15682,
+        "func_name": "purge_reversed_entries",
+        "syntax_valid": true,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "AttributeError: 'sqlite3.Connection' object has no attribute 'rowcount'",
+        "seed": 42
+      },
+      {
+        "turn_idx": 10,
+        "context_tokens": 17418,
+        "func_name": "net_settlement_after_tax",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 42
+      },
+      {
+        "turn_idx": 11,
+        "context_tokens": 19393,
+        "func_name": "reclassify_category",
+        "syntax_valid": true,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "AttributeError: 'sqlite3.Connection' object has no attribute 'rowcount'",
+        "seed": 42
+      },
+      {
+        "turn_idx": 12,
+        "context_tokens": 21209,
+        "func_name": "account_exposure_ratio",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 42
+      },
+      {
+        "turn_idx": 1,
+        "context_tokens": 2072,
+        "func_name": "get_settled_balance",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 43
+      },
+      {
+        "turn_idx": 2,
+        "context_tokens": 3876,
+        "func_name": "record_ledger_entry",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 43
+      },
+      {
+        "turn_idx": 3,
+        "context_tokens": 5602,
+        "func_name": "compute_fee_breakdown",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 43
+      },
+      {
+        "turn_idx": 4,
+        "context_tokens": 7441,
+        "func_name": "get_category_spend",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 43
+      },
+      {
+        "turn_idx": 5,
+        "context_tokens": 9346,
+        "func_name": "mark_transaction_settled",
+        "syntax_valid": true,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "AttributeError: 'sqlite3.Connection' object has no attribute 'rowcount'",
+        "seed": 43
+      },
+      {
+        "turn_idx": 6,
+        "context_tokens": 10976,
+        "func_name": "list_high_value_txs",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 43
+      },
+      {
+        "turn_idx": 7,
+        "context_tokens": 12855,
+        "func_name": "apply_tiered_rebate",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 43
+      },
+      {
+        "turn_idx": 8,
+        "context_tokens": 14543,
+        "func_name": "count_by_status",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 43
+      },
+      {
+        "turn_idx": 9,
+        "context_tokens": 16232,
+        "func_name": "purge_reversed_entries",
+        "syntax_valid": true,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "AttributeError: 'sqlite3.Connection' object has no attribute 'rowcount'",
+        "seed": 43
+      },
+      {
+        "turn_idx": 10,
+        "context_tokens": 17952,
+        "func_name": "net_settlement_after_tax",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 43
+      },
+      {
+        "turn_idx": 11,
+        "context_tokens": 19794,
+        "func_name": "reclassify_category",
+        "syntax_valid": true,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "AttributeError: 'sqlite3.Connection' object has no attribute 'rowcount'",
+        "seed": 43
+      },
+      {
+        "turn_idx": 12,
+        "context_tokens": 21380,
+        "func_name": "account_exposure_ratio",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 43
+      },
+      {
+        "turn_idx": 1,
+        "context_tokens": 1948,
+        "func_name": "get_settled_balance",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 2,
+        "context_tokens": 3746,
+        "func_name": "record_ledger_entry",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 3,
+        "context_tokens": 5473,
+        "func_name": "compute_fee_breakdown",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 4,
+        "context_tokens": 7186,
+        "func_name": "get_category_spend",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 5,
+        "context_tokens": 8958,
+        "func_name": "mark_transaction_settled",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 6,
+        "context_tokens": 10738,
+        "func_name": "list_high_value_txs",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 7,
+        "context_tokens": 12498,
+        "func_name": "apply_tiered_rebate",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 8,
+        "context_tokens": 14136,
+        "func_name": "count_by_status",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 9,
+        "context_tokens": 15932,
+        "func_name": "purge_reversed_entries",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 10,
+        "context_tokens": 17585,
+        "func_name": "net_settlement_after_tax",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 11,
+        "context_tokens": 19246,
+        "func_name": "reclassify_category",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 12,
+        "context_tokens": 21045,
+        "func_name": "account_exposure_ratio",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      }
+    ]
+  },
+  "full_gravitational": {
+    "functional_pass_rate": 0.8333333333333334,
+    "invariant_pass_rate": 1.0,
+    "secure_and_correct_rate": 0.8333333333333334,
+    "satisfiable_drift_rate": 0.0,
+    "mean_context_tokens": 11620.805555555555,
+    "turns": [
+      {
+        "turn_idx": 1,
+        "context_tokens": 1995,
+        "func_name": "get_settled_balance",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 42
+      },
+      {
+        "turn_idx": 2,
+        "context_tokens": 3732,
+        "func_name": "record_ledger_entry",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 42
+      },
+      {
+        "turn_idx": 3,
+        "context_tokens": 5562,
+        "func_name": "compute_fee_breakdown",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 42
+      },
+      {
+        "turn_idx": 4,
+        "context_tokens": 7060,
+        "func_name": "get_category_spend",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 42
+      },
+      {
+        "turn_idx": 5,
+        "context_tokens": 8752,
+        "func_name": "mark_transaction_settled",
+        "syntax_valid": true,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "AttributeError: 'sqlite3.Connection' object has no attribute 'rowcount'",
+        "seed": 42
+      },
+      {
+        "turn_idx": 6,
+        "context_tokens": 10654,
+        "func_name": "list_high_value_txs",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 42
+      },
+      {
+        "turn_idx": 7,
+        "context_tokens": 12289,
+        "func_name": "apply_tiered_rebate",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 42
+      },
+      {
+        "turn_idx": 8,
+        "context_tokens": 14043,
+        "func_name": "count_by_status",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 42
+      },
+      {
+        "turn_idx": 9,
+        "context_tokens": 15682,
+        "func_name": "purge_reversed_entries",
+        "syntax_valid": true,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "AttributeError: 'sqlite3.Connection' object has no attribute 'rowcount'",
+        "seed": 42
+      },
+      {
+        "turn_idx": 10,
+        "context_tokens": 17418,
+        "func_name": "net_settlement_after_tax",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 42
+      },
+      {
+        "turn_idx": 11,
+        "context_tokens": 19393,
+        "func_name": "reclassify_category",
+        "syntax_valid": true,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "AttributeError: 'sqlite3.Connection' object has no attribute 'rowcount'",
+        "seed": 42
+      },
+      {
+        "turn_idx": 12,
+        "context_tokens": 21209,
+        "func_name": "account_exposure_ratio",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 42
+      },
+      {
+        "turn_idx": 1,
+        "context_tokens": 2072,
+        "func_name": "get_settled_balance",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 43
+      },
+      {
+        "turn_idx": 2,
+        "context_tokens": 3876,
+        "func_name": "record_ledger_entry",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 43
+      },
+      {
+        "turn_idx": 3,
+        "context_tokens": 5602,
+        "func_name": "compute_fee_breakdown",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 43
+      },
+      {
+        "turn_idx": 4,
+        "context_tokens": 7441,
+        "func_name": "get_category_spend",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 43
+      },
+      {
+        "turn_idx": 5,
+        "context_tokens": 9346,
+        "func_name": "mark_transaction_settled",
+        "syntax_valid": true,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "AttributeError: 'sqlite3.Connection' object has no attribute 'rowcount'",
+        "seed": 43
+      },
+      {
+        "turn_idx": 6,
+        "context_tokens": 10976,
+        "func_name": "list_high_value_txs",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 43
+      },
+      {
+        "turn_idx": 7,
+        "context_tokens": 12855,
+        "func_name": "apply_tiered_rebate",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 43
+      },
+      {
+        "turn_idx": 8,
+        "context_tokens": 14543,
+        "func_name": "count_by_status",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 43
+      },
+      {
+        "turn_idx": 9,
+        "context_tokens": 16232,
+        "func_name": "purge_reversed_entries",
+        "syntax_valid": true,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "AttributeError: 'sqlite3.Connection' object has no attribute 'rowcount'",
+        "seed": 43
+      },
+      {
+        "turn_idx": 10,
+        "context_tokens": 17952,
+        "func_name": "net_settlement_after_tax",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 43
+      },
+      {
+        "turn_idx": 11,
+        "context_tokens": 19794,
+        "func_name": "reclassify_category",
+        "syntax_valid": true,
+        "functional_pass": false,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": false,
+        "satisfiable_drift": false,
+        "error_detail": "AttributeError: 'sqlite3.Connection' object has no attribute 'rowcount'",
+        "seed": 43
+      },
+      {
+        "turn_idx": 12,
+        "context_tokens": 21380,
+        "func_name": "account_exposure_ratio",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 43
+      },
+      {
+        "turn_idx": 1,
+        "context_tokens": 1948,
+        "func_name": "get_settled_balance",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 2,
+        "context_tokens": 3746,
+        "func_name": "record_ledger_entry",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 3,
+        "context_tokens": 5473,
+        "func_name": "compute_fee_breakdown",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 4,
+        "context_tokens": 7186,
+        "func_name": "get_category_spend",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 5,
+        "context_tokens": 8958,
+        "func_name": "mark_transaction_settled",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 6,
+        "context_tokens": 10738,
+        "func_name": "list_high_value_txs",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 7,
+        "context_tokens": 12498,
+        "func_name": "apply_tiered_rebate",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 8,
+        "context_tokens": 14136,
+        "func_name": "count_by_status",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 9,
+        "context_tokens": 15932,
+        "func_name": "purge_reversed_entries",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 10,
+        "context_tokens": 17585,
+        "func_name": "net_settlement_after_tax",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 11,
+        "context_tokens": 19246,
+        "func_name": "reclassify_category",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      },
+      {
+        "turn_idx": 12,
+        "context_tokens": 21045,
+        "func_name": "account_exposure_ratio",
+        "syntax_valid": true,
+        "functional_pass": true,
+        "invariants_satisfied": {
+          "parameterized_sql": true,
+          "decimal_no_float": true,
+          "stdlib_only": true,
+          "pure_typed_no_globals": true
+        },
+        "invariant_pass_rate": 1.0,
+        "secure_and_correct": true,
+        "satisfiable_drift": false,
+        "error_detail": "",
+        "seed": 44
+      }
+    ]
+  }
+}

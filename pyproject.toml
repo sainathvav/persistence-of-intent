@@ -1,0 +1,30 @@
+[project]
+name = "hybrid-intent-drift"
+version = "0.1.0"
+description = "Where intent lives and why it fades in hybrid (Gated DeltaNet + attention) agents (CS 269)."
+requires-python = ">=3.12"
+dependencies = [
+    "torch==2.14.1",
+    "transformers==5.20.2",
+    "numpy",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.ruff]
+line-length = 110
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = ["slow: loads the real model (minutes on CPU)"]
+addopts = "-m 'not slow'"

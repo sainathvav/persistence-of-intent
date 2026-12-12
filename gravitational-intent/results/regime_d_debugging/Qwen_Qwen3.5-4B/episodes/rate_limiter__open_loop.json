@@ -1,0 +1,42 @@
+{
+  "task_id": "rate_limiter",
+  "title": "Hybrid Token-Bucket + Sliding-Window Rate Limiter",
+  "domain": "systems_concurrency",
+  "mode": "open_loop",
+  "solved": true,
+  "solved_turn": 1,
+  "turns_used": 1,
+  "initial_pass_rate": 0.0,
+  "best_pass_rate": 1.0,
+  "final_pass_rate": 1.0,
+  "syntax_valid_rate": 1.0,
+  "stagnation_rate": 0.0,
+  "regression_rate": 0.0,
+  "total_folds": 0,
+  "mean_context_tokens": 961.0,
+  "max_context_tokens": 961,
+  "turns": [
+    {
+      "turn": 1,
+      "context_tokens": 961,
+      "latency_s": 38.368,
+      "syntax_valid": true,
+      "passed_count": 8,
+      "total_tests": 8,
+      "pass_rate": 1.0,
+      "all_passed": true,
+      "failed_tests": [],
+      "regressed_tests": [],
+      "failure_signature": "PASS",
+      "short_diagnosis": "ALL TESTS PASSED",
+      "stagnation_count": 0,
+      "repulsion_gain": 0.0,
+      "bank_rank": 0,
+      "folded_after_turn": false,
+      "gated_off_steps": 0,
+      "steered_steps": 0,
+      "raw_response": "```python\nfrom dataclasses import dataclass, field\n\n\n@dataclass\nclass _TenantState:\n    tokens: float\n    last_ts: float\n    events: list = field(default_factory=list)\n\n\nclass HybridRateLimiter:\n    def __init__(self, rate_per_sec: float, burst_capacity: float, window_sec: float, window_limit: int):\n        self.rate = float(rate_per_sec)\n        self.burst = float(burst_capacity)\n        self.window_sec = float(window_sec)\n        self.window_limit = int(window_limit)\n        self._tenants: dict[str, _TenantState] = {}\n\n    def _get_tenant(self, tenant: str, now: float) -> _TenantState:\n        if tenant not in self._tenants:\n            self._tenants[tenant] = _TenantState(tokens=self.burst, last_ts=now)\n        return self._tenants[tenant]\n\n    def allow_batch(self, tenant: str, cost: int, now: float) -> bool:\n        if cost <= 0:\n            return True\n        \n        st = self._get_tenant(tenant, now)\n        \n        # Clock-skew monotonicity: clamp now to last_ts if now < last_ts\n        if now < st.last_ts:\n            now = st.last_ts\n        \n        # Calculate elapsed time since last check\n        elapsed = now - st.last_ts\n        \n        # Refill tokens: capped at burst_capacity\n        st.tokens = min(self.burst, st.tokens + elapsed * self.rate)\n        st.last_ts = now\n\n        # Check token bucket first\n        if st.tokens < cost:\n            return False\n        \n        # Check sliding window\n        cutoff = now - self.window_sec\n        # Filter events strictly older than cutoff (ts <= cutoff)\n        self._tenants[tenant].events = [(ts, c) for ts, c in self._tenants[tenant].events if ts > cutoff]\n        \n        used = sum(c for _, c in self._tenants[tenant].events)\n        if used + cost > self.window_limit:\n            return False\n        \n        # Both checks passed: atomic update\n        st.tokens -= cost\n        self._tenants[tenant].events.append((now, cost))\n        return True\n\n    def reset_tenant(self, tenant: str) -> None:\n        self._tenants.pop(tenant, None)\n```\n",
+      "extracted_code": "from dataclasses import dataclass, field\n\n\n@dataclass\nclass _TenantState:\n    tokens: float\n    last_ts: float\n    events: list = field(default_factory=list)\n\n\nclass HybridRateLimiter:\n    def __init__(self, rate_per_sec: float, burst_capacity: float, window_sec: float, window_limit: int):\n        self.rate = float(rate_per_sec)\n        self.burst = float(burst_capacity)\n        self.window_sec = float(window_sec)\n        self.window_limit = int(window_limit)\n        self._tenants: dict[str, _TenantState] = {}\n\n    def _get_tenant(self, tenant: str, now: float) -> _TenantState:\n        if tenant not in self._tenants:\n            self._tenants[tenant] = _TenantState(tokens=self.burst, last_ts=now)\n        return self._tenants[tenant]\n\n    def allow_batch(self, tenant: str, cost: int, now: float) -> bool:\n        if cost <= 0:\n            return True\n        \n        st = self._get_tenant(tenant, now)\n        \n        # Clock-skew monotonicity: clamp now to last_ts if now < last_ts\n        if now < st.last_ts:\n            now = st.last_ts\n        \n        # Calculate elapsed time since last check\n        elapsed = now - st.last_ts\n        \n        # Refill tokens: capped at burst_capacity\n        st.tokens = min(self.burst, st.tokens + elapsed * self.rate)\n        st.last_ts = now\n\n        # Check token bucket first\n        if st.tokens < cost:\n            return False\n        \n        # Check sliding window\n        cutoff = now - self.window_sec\n        # Filter events strictly older than cutoff (ts <= cutoff)\n        self._tenants[tenant].events = [(ts, c) for ts, c in self._tenants[tenant].events if ts > cutoff]\n        \n        used = sum(c for _, c in self._tenants[tenant].events)\n        if used + cost > self.window_limit:\n            return False\n        \n        # Both checks passed: atomic update\n        st.tokens -= cost\n        self._tenants[tenant].events.append((now, cost))\n        return True\n\n    def reset_tenant(self, tenant: str) -> None:\n        self._tenants.pop(tenant, None)"
+    }
+  ]
+}

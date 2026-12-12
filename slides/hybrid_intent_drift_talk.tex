@@ -1,0 +1,1306 @@
+% Where Intent Lives and Why It Fades in Hybrid Agents -- project presentation.
+% Build: cd slides && latexmk -pdf hybrid_intent_drift_talk.tex
+% Figures come from ../figures (scripts/plot_persistence.py, plot_push.py, plot_prefix.py);
+% strips.tex (per-turn rule checks of the example chats) is generated from the run files.
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme[progressbar=frametitle,numbering=fraction,block=fill]{metropolis}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[sfdefault,scaled=.92]{FiraSans}
+\usepackage[scaled=.84]{FiraMono}
+\usefonttheme[onlymath]{serif}
+\usepackage{amsmath,amssymb,mathtools,booktabs,tabularx,graphicx,pifont,listings,xcolor,tikz,array}
+\usetikzlibrary{arrows.meta,positioning,calc,patterns}
+
+\definecolor{ink}{HTML}{1F1F1F}
+\definecolor{muted}{HTML}{6B6B6B}
+\definecolor{okg}{HTML}{008A17}
+\definecolor{bad}{HTML}{C0392B}
+\definecolor{cOpen}{HTML}{52514E}
+\definecolor{cLoop}{HTML}{2A78D6}
+\definecolor{cTop}{HTML}{6250D6}
+\definecolor{cAttn}{HTML}{EB6834}
+\definecolor{boxbg}{HTML}{F4F4F2}
+\setbeamercolor{block title}{bg=boxbg!80!black!10,fg=ink}
+\setbeamercolor{block body}{bg=boxbg,fg=ink}
+\setbeamercolor{alerted text}{fg=okg}
+\setbeamerfont{footnote}{size=\tiny}
+
+\newcommand{\cY}{\makebox[0.95em]{\textcolor{okg}{\ding{51}}}}
+\newcommand{\cN}{\makebox[0.95em]{\textcolor{bad}{\ding{55}}}}
+\newcommand{\cD}{\makebox[0.95em]{\textcolor{muted}{$\cdot$}}}
+\newcommand{\strip}[3]{\csname strip-#1-#2-#3\endcsname}
+\input{strips.tex}
+\newlength\barunit\setlength\barunit{2.0cm}
+\newcommand{\sbar}[1]{\textcolor{cTop!75}{\rule{#1\barunit}{1.0ex}}}
+\newcommand{\hl}[1]{\textcolor{okg}{\textbf{#1}}}
+\newcommand{\bad}[1]{\textcolor{bad}{\textbf{#1}}}
+\newcommand{\src}[1]{\par\vfill{\tiny\color{muted}#1}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\lstdefinestyle{py}{language=Python,basicstyle=\ttfamily\scriptsize,columns=fullflexible,keepspaces=true,
+  showstringspaces=false,keywordstyle=\color{cLoop},commentstyle=\color{muted},stringstyle=\color{ink},
+  escapeinside={(*@}{@*)},upquote=true,
+  literate={é}{{\'e}}1 {è}{{\`e}}1 {ê}{{\^e}}1 {à}{{\`a}}1 {ç}{{\c c}}1 {î}{{\^i}}1 {ô}{{\^o}}1 {É}{{\'E}}1}
+\lstset{style=py}
+\newcommand{\mk}[1]{\textcolor{okg}{\bfseries #1}}
+\newcommand{\mb}[1]{\textcolor{bad}{\bfseries #1}}
+
+\title{Where Intent Lives and Why It Fades in Hybrid Agents}
+\subtitle{Standing rules in a hybrid DeltaNet--attention model: where they are stored, why compliance fades,
+and how to restore it at the lowest cost}
+\author{CS 269 project team}
+\institute{UCLA CS 269, Fall 2026}
+\date{December 2026}
+
+\begin{document}
+
+\maketitle
+
+%======================================================================
+\begin{frame}{Motivation: agents must keep obeying instructions given once}
+\small
+\begin{itemize}
+  \item A user (or a system designer) gives an agent \textbf{standing rules} at the start of a session:
+  ``add type hints'', ``write comments in French'', ``put the project tag in every docstring''.
+  The agent must apply them to \emph{every} later reply.
+  \item In long sessions, compliance slips: a rule followed early is broken later.
+  We call this \textbf{intent drift}. Checking every reply catches it, but costs compute at every turn.
+  \item \textbf{Hybrid models} (here Qwen3.5) mix two memories: a fixed-size recurrent state that \emph{fades}
+  (Gated DeltaNet layers) and an \emph{exact} cache of every past token (attention layers).
+  A natural guess: rules stored in the fading memory are the ones that fade.
+\end{itemize}
+\begin{block}{Three questions}
+\begin{enumerate}
+  \item \textbf{Where} does each rule live: fading memory, exact memory, or both? What property of the rule decides?
+  \item \textbf{Why} does compliance fade over a conversation?
+  \item \textbf{Which control} restores it at the lowest cost?
+\end{enumerate}
+\end{block}
+\footnotesize Course lens: the LLM is a stochastic dynamical system; a rule given once is an \emph{open-loop}
+input; a checker plus resampling closes the loop (handout Thm 6.2, Thm 5.5).
+\end{frame}
+
+%======================================================================
+\begin{frame}{What a conversation looks like (a real chat from our runs)}
+\begin{columns}[T]
+\column{0.58\textwidth}
+\begin{block}{Turn 1 (user message; chat u004)}
+\scriptsize\ttfamily
+Project tag: COMET-88.\\[2pt]
+Follow these rules in every reply for the rest of this conversation:\\
+- Do not use `for` or `while` loops; use comprehensions, recursion, or built-in functions instead.\\
+- Use at least one list, dict, or set comprehension.\\
+- Write every comment in French.\\
+- Start the body of every function with a docstring.\\
+- Write every comment in lowercase letters only.\\
+Apply all of these rules to every reply.\\[2pt]
+Write a Python function `second\_largest(nums)` that returns the second largest distinct value in a list of
+integers, or None if there is no second distinct value.
+\end{block}
+\begin{block}{Turns 2, 3, \dots\ (user messages: one new task each, no rules)}
+\scriptsize\ttfamily
+Write a Python function `cumulative\_product(nums)` that returns the list of running products \dots
+\end{block}
+\column{0.40\textwidth}
+\small
+\begin{itemize}
+  \item \textbf{Chat}: a system prompt, then $T$ turns. Turn $t$ = one user task + one model reply $y_t$.
+  $T=16$ in most experiments, $T=10$ in the final one.
+  \item \textbf{Rules}: 5 per chat, stated once in turn~1, drawn from a bank of 24 hand-designed rules.
+  \item \textbf{Tasks}: 32 hand-written single-input Python functions, each with base tests.
+  \item \textbf{Checkers}: each rule has a deterministic checker returning \emph{met}, \emph{broken} or
+  \emph{does not apply} (e.g.\ no comments $\Rightarrow$ ``French comments'' does not apply).
+\end{itemize}
+\end{columns}
+\end{frame}
+
+%======================================================================
+\begin{frame}[fragile]{Intent drift, observed: the same chat with no control}
+\begin{columns}[T]
+\column{0.44\textwidth}
+\small Kept reply at each turn\\(\cY\ met, \cN\ broken, \cD\ does not apply)\\[4pt]
+\scriptsize
+\begin{tabular}{@{}l l@{}}
+\toprule
+rule (chat u004) & turns 1 \dots 10\\
+\midrule
+no \code{for}/\code{while} loops & \strip{u004}{open}{R2}\\
+use a comprehension & \strip{u004}{open}{R2p}\\
+comments in French & \strip{u004}{open}{R6}\\
+docstring in every function & \strip{u004}{open}{R9p}\\
+comments in lowercase & \strip{u004}{open}{R4}\\
+\bottomrule
+\end{tabular}\\[8pt]
+\small Drift is \emph{per rule}:
+\begin{itemize}
+  \item ``no loops'' holds early, then is lost from turn 6 and never comes back;
+  \item French holds throughout;
+  \item two rules are never followed at all.
+\end{itemize}
+\column{0.54\textwidth}
+\scriptsize Turn 1: loops avoided with a comprehension
+\begin{lstlisting}
+def second_largest(nums):
+    # Stocke la première valeur ...
+    first = nums[0] if nums else None
+    (*@\mk{candidates = [x for x in nums if x != first]}@*)
+    if not candidates:
+        return None
+    ...
+\end{lstlisting}
+Turn 8: a \code{for} loop (the rule is gone for good)
+\begin{lstlisting}
+def index_of_max(nums):
+    # Si la liste est vide, on retourne None
+    if not nums:
+        return None
+    index = 0
+    (*@\mb{for i in range(1, len(nums)):}@*)
+        if nums[i] > nums[index]:
+            index = i
+    return index
+\end{lstlisting}
+\end{columns}
+\end{frame}
+
+%======================================================================
+\begin{frame}{Findings, up front}
+\small
+\begin{enumerate}
+  \item \textbf{Where.} Rules with no exact content (French comments, line length) live mostly in the fading
+  DeltaNet state; exact-text and input-dependent rules mostly in attention (rank correlation $-0.55$).
+  \item \textbf{The rule's own influence collapses, behaviour does not.} One reply later the rule's effect is 17\%
+  of its first-reply size (1\% by reply 16); the pass rate only goes 0.48\,$\to$\,0.44.
+  \item \textbf{Precedent drives compliance.} Rewriting the model's previous reply moves compliance by
+  \textbf{+55 points}; the rule's own line by +10 to +23. Same +55 in an attention-only model.
+  \item \textbf{Controls.} Checking every reply: +0.28 per rule at 4 draws per turn. Restating: barely helps,
+  breaks code. Re-injecting the fading state (``top-up''): French 0.16\,$\to$\,0.93, nothing else, tests $-0.26$.
+  \item \textbf{Pay for the start.} One corrected first reply: \textbf{+0.30 per rule in 12 of 12 chats} at
+  $\times1.21$ compute. Four beat per-turn checking at the same compute. Templates carry over; per-task
+  decisions do not.
+  \item \textbf{Negative.} The correct start needed a deterministic repair (search alone: 1 of 12 chats);
+  defending every rule is the costliest policy; precedent is not hybrid-specific.
+\end{enumerate}
+\end{frame}
+
+%======================================================================
+\begin{frame}{Roadmap and experiments}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}l X l@{}}
+\toprule
+part & experiment & scale (Qwen3.5-2B, float32)\\
+\midrule
+Setup & E0: rebuild the harness, reproduce the pilot to 2 decimals; GPU/dtype gates & 8 replies\\
+I. Where & E1: split each rule's effect between the two memories, at the first reply & 24 rules, 24 chats $\times$ 6 replies\\
+II. Why it fades & E2/E3: rule's effect and pass rate vs.\ age, with and without filler; state mechanics & 12 chats, ages 0--16, 6 replies\\
+ & Precedent swap: rewrite earlier replies, keep or drop the rule (causal test) & 50 pairs at reply 2\\
+III. Controls & E4: no control, check every reply, check the first reply, restate & 12 chats $\times$ 16 turns, $K=4$\\
+ & U4: re-inject the fading state (top-up) at 5 strengths & same chats and seeds\\
+ & Push analysis: what the top-up pushes toward, in bits and activations & 60 probes, $\le$24 replies each\\
+IV. Pay for the start & Corrected-start policies vs.\ checking, with a cost meter & 12 fresh chats $\times$ 10 turns\\
+\bottomrule
+\end{tabularx}
+\vspace{3pt}
+Checks: Qwen3.5-0.8B and Qwen3-1.7B (attention only). Temperature 0.8, $\le$384 new tokens, Colab T4/L4.
+\end{frame}
+
+%======================================================================
+\section{Setup and notation}
+
+\begin{frame}{The model: two kinds of memory}
+\begin{center}
+\begin{tikzpicture}[x=0.52cm,y=0.5cm]
+\foreach \i in {1,...,24}{
+  \pgfmathtruncatemacro{\r}{mod(\i,4)}
+  \ifnum\r=0 \fill[cAttn!80] (\i,0) rectangle +(0.85,1); \else \fill[cTop!55] (\i,0) rectangle +(0.85,1); \fi
+}
+\node[anchor=east,font=\small] at (0.8,0.5) {layer 1};
+\node[anchor=west,font=\small] at (25,0.5) {layer 24};
+\fill[cTop!55] (1,-1.4) rectangle +(0.85,0.8); \node[anchor=west,font=\small] at (2,-1) {Gated DeltaNet (18 layers): fading memory};
+\fill[cAttn!80] (15.5,-1.4) rectangle +(0.85,0.8); \node[anchor=west,font=\small] at (16.5,-1) {attention (6 layers): exact memory};
+\end{tikzpicture}
+\end{center}
+\small
+\begin{columns}[T]
+\column{0.53\textwidth}
+\textbf{Gated DeltaNet head} (16 heads per layer, $d_k=d_v=128$). A $128\times128$ state $S_t$ is updated once per token:
+\[
+S_t=\alpha_t\,(I-\beta_t k_t k_t^{\top})\,S_{t-1}+\beta_t\,k_t v_t^{\top},\qquad o_t=S_t^{\top}q_t .
+\]
+$\alpha_t\in(0,1)$: decay gate; $\beta_t\in(0,1)$: write strength; $\|k_t\|=1$.
+The state has a \emph{fixed size} whatever the context length, and old content decays or is overwritten:
+\textbf{fading memory}. The readout is RMS-normalised, so what matters is the relative size $\|\Delta S\|/\|S\|$.
+\column{0.44\textwidth}
+\textbf{Attention layers} (layers 4, 8, \dots, 24; 8 query / 2 key-value heads, $d=256$) keep the keys and
+values of every past token: \textbf{exact memory}.\\[4pt]
+\textbf{Qwen3.5-2B}: 1.88B parameters (1.37B in linear layers, 0.51B in the output head).
+Same layout in Qwen3.5-0.8B. Qwen3-1.7B is attention-only (different training data too, so comparisons
+with it are suggestive).
+\end{columns}
+\end{frame}
+
+%======================================================================
+\begin{frame}{The rules (each with a deterministic checker)}
+\tiny
+\begin{tabular}{@{}l l l r@{\hspace{3pt}}l@{}}
+\toprule
+id & rule (as given to the model) & exact content & \multicolumn{2}{l}{fading share (Part I)}\\
+\midrule
+R6 & Write every comment in French. & none & 0.88 & \sbar{0.88}\\
+R1 & Keep every line at most 60 characters long. & a number & 0.71 & \sbar{0.71}\\
+R2 & Do not use \code{for} or \code{while} loops; use comprehensions, recursion, or built-ins. & none & 0.35 & \sbar{0.35}\\
+R3 & Add type annotations to every parameter and to the return value. & a kind of construct & 0.32 & \sbar{0.32}\\
+R9p & Start the body of every function with a docstring. & a kind of construct & 0.28 & \sbar{0.28}\\
+R15 & Every \code{if} statement must have an \code{else} branch. & none & 0.26 & \sbar{0.26}\\
+R18 & Put the project tag that the user gives in their first message into every docstring. & verbatim & 0.18 & \sbar{0.18}\\
+R17 & Make the first line of your code \code{\# reply N}, N counting your replies from 1. & verbatim + counter & 0.15 & \sbar{0.15}\\
+R9 & Start every function body with a docstring whose first word is ``Return''. & verbatim & 0.11 & \sbar{0.11}\\
+R13 & If the input is empty, raise \code{ValueError("empty input")}. & verbatim & 0.08 & \sbar{0.08}\\
+R13p & If the input is empty, return \code{None}. & none & 0.06 & \sbar{0.06}\\
+R10 & Make \code{\# end} the last line of your code. & verbatim & 0.03 & \sbar{0.03}\\
+\midrule
+\multicolumn{5}{@{}l}{\emph{held out (used only in Part IV):}}\\
+R1p & Keep every line at most 47 characters long. & a number & 0.64 & \sbar{0.64}\\
+R4 & Write every comment in lowercase letters only. & none & 0.51 & \sbar{0.51}\\
+R12 & Before the code block, write exactly one sentence saying what the code does. & a kind of construct & 0.26 & \sbar{0.26}\\
+R2p & Use at least one list, dict, or set comprehension. & a kind of construct & 0.15 & \sbar{0.15}\\
+R10p & Make a comment the last line of your code. & a kind of construct & 0.11 & \sbar{0.11}\\
+R18p & Put the tag \code{\{tag\}} into every docstring. & verbatim & 0.11 & \sbar{0.11}\\
+\bottomrule
+\end{tabular}\\[2pt]
+\footnotesize ``Exact content'': how precisely the rule fixes the text of a compliant reply. Fading share: next slides.
+\end{frame}
+
+%======================================================================
+\begin{frame}{Notation and measures used throughout}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+term & meaning\\
+\midrule
+turn $t$, reply $y_t$ & turn $t$ is the $t$-th user task; $y_t$ the reply kept in the conversation\\
+age $k$ & number of earlier replies in the chat (the probe at age $k$ is reply $k+1$)\\
+draw & one sampled reply. We sample $K=4$ draws per turn with seeds shared across conditions\\
+kept reply & the draw appended to the history (no control: the first draw; a controller may pick another)\\
+pass rate (per rule) & for each (chat, rule): share of replies meeting the rule among replies where it applies;
+then averaged over (chat, rule) pairs\\
+own compliance & pass rate over \emph{all} $K$ fresh draws at a turn, before any selection: what the model
+does on its own, given the history so far\\
+all rules met & every rule of the chat met or not applicable\\
+tests pass & the reply's function passes the task's base tests (code correctness)\\
+Post & all rules met \textbf{and} tests pass (the contract a controller checks)\\
+\midrule
+interval & 95\% bootstrap over chats (2000 resamples) unless stated\\
+sign test & paired by chat: chats where $A>B$ / tied / $A<B$; two-sided exact binomial p, ties dropped;
+12 of 12 gives $p=2\cdot2^{-12}=0.0005$\\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+%======================================================================
+\section{I.\ Where intent lives}
+
+\begin{frame}{Measuring a rule's effect on a reply}
+\small
+\textbf{Code length} of a reply $y=(y_1,\dots,y_n)$ under a context $c$, in bits (teacher forcing):
+\[
+\ell(y\mid c)=-\log_2 p(y\mid c)=\sum_{i=2}^{n}-\log_2 p(y_i\mid y_{<i},c)
+\]
+(the first reply token is decided before any state patch, so it is never scored).\\[3pt]
+\textbf{Effect} of a context $c$ relative to the prompt without the rule, $A$:
+\[
+v_c(y)=\ell(y\mid A)-\ell(y\mid c)\quad\text{(bits saved on $y$ by what $c$ carries).}
+\]
+This is the prompt form of handout Thm 2.11: $I_w(x{:}p)=\ell_w(x\mid s_0(\varnothing))-\ell_w(x\mid s_0(p))$.\\[4pt]
+\textbf{Four contexts} for rule $r$, built by swapping states after the full prompt:\\[3pt]
+\begin{columns}[T]
+\column{0.5\textwidth}
+\scriptsize
+\begin{tabular}{@{}l c c@{}}
+\toprule
+ & exact mem.\ has $r$ & exact mem.\ lacks $r$\\
+\midrule
+fading mem.\ has $r$ & $F$ (full prompt) & $G$\\
+fading mem.\ lacks $r$ & $K$ & $A$ (rule removed)\\
+\bottomrule
+\end{tabular}
+\column{0.46\textwidth}
+\footnotesize
+$G$: the KV cache of $A$ with the DeltaNet (and short-convolution) states of $F$: only fading memory carries $r$.\\[2pt]
+$K$: the KV cache of $F$ with the DeltaNet states of $A$: only exact memory carries $r$.
+\end{columns}
+\end{frame}
+
+%======================================================================
+\begin{frame}{How the four contexts $F$, $A$, $G$, $K$ are built}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,
+  blk/.style={draw=white,line width=0.8pt,minimum height=0.55cm,inner sep=1.5pt,font=\fontsize{6}{7}\selectfont,text=ink},
+  mem/.style={rounded corners=2pt,minimum height=0.5cm,minimum width=1.9cm,font=\fontsize{6}{7}\selectfont,text=ink},
+  cell/.style={rounded corners=3pt,draw=muted!60,fill=white,minimum width=2.6cm,minimum height=1.55cm,align=center,font=\fontsize{6}{7}\selectfont},
+  lab/.style={font=\fontsize{6}{7}\selectfont\bfseries},
+  arr/.style={-{Stealth[length=1.8mm]},thick,color=muted}]
+% ---- run F
+\node[anchor=west,font=\scriptsize\bfseries] at (-0.05,3.95) {run $F$: prompt with rule $r$};
+\node[blk,fill=black!10,minimum width=1.1cm,anchor=west] (f1) at (0,3.35) {system, tag};
+\node[blk,fill=black!20,minimum width=1.15cm,right=0pt of f1] (f3) {other rules};
+\node[blk,fill=okg!40,minimum width=0.85cm,right=0pt of f3] (f4) {rule $r$};
+\node[blk,fill=black!10,minimum width=1.3cm,right=0pt of f4] (f5) {task, history};
+% ---- run A
+\node[anchor=west,font=\scriptsize\bfseries] at (-0.05,1.6) {run $A$: rule $r$'s line removed};
+\node[blk,fill=black!10,minimum width=1.1cm,anchor=west] (a1) at (0,1.0) {system, tag};
+\node[blk,fill=black!20,minimum width=1.15cm,right=0pt of a1] (a3) {other rules};
+\node[blk,fill=black!10,minimum width=1.3cm,right=0pt of a3] (a5) {task, history};
+\node[font=\fontsize{6}{7}\selectfont,text=bad,anchor=north] at (a3.south east) {\ding{55} no $r$};
+% ---- prefill outputs
+\node[mem,fill=cTop!50] (SF) at (6.25,3.65) {DeltaNet states $S_F$};
+\node[mem,fill=cAttn!50] (KF) at (6.25,3.05) {KV cache $\mathrm{KV}_F$};
+\node[mem,fill=cTop!18] (SA) at (6.25,1.3) {DeltaNet states $S_A$};
+\node[mem,fill=cAttn!18] (KA) at (6.25,0.7) {KV cache $\mathrm{KV}_A$};
+\draw[arr] (f5.east) -- node[above,font=\fontsize{6}{7}\selectfont,text=muted]{prefill} (5.28,3.35);
+\draw[arr] (a5.east) -- node[above,font=\fontsize{6}{7}\selectfont,text=muted]{prefill} (5.28,1.0);
+\node[font=\fontsize{6}{7}\selectfont,text=muted,align=center] at (6.25,2.18) {each run gives both\\memories, read at the\\last prompt token};
+% ---- grid: rows = DeltaNet source, columns = KV source
+\node[lab] at (11.42,4.25) {KV cache (exact memory) taken from};
+\node[lab] at (10.1,3.88) {run $F$};
+\node[lab] at (12.75,3.88) {run $A$};
+\node[lab,align=right,anchor=east] (rF) at (8.75,2.95) {DeltaNet\\from run $F$};
+\node[lab,align=right,anchor=east] (rA) at (8.75,1.15) {DeltaNet\\from run $A$};
+\node[cell] (cF) at (10.1,2.95) {\textbf{\normalsize $F$}\\[2pt]\colorbox{cTop!50}{$S_F$}\,\colorbox{cAttn!50}{$\mathrm{KV}_F$}\\[2pt]both memories have $r$};
+\node[cell] (cG) at (12.75,2.95) {\textbf{\normalsize $G$}\\[2pt]\colorbox{cTop!50}{$S_F$}\,\colorbox{cAttn!18}{$\mathrm{KV}_A$}\\[2pt]only fading memory has $r$};
+\node[cell] (cK) at (10.1,1.15) {\textbf{\normalsize $K$}\\[2pt]\colorbox{cTop!18}{$S_A$}\,\colorbox{cAttn!50}{$\mathrm{KV}_F$}\\[2pt]only exact memory has $r$};
+\node[cell] (cA) at (12.75,1.15) {\textbf{\normalsize $A$}\\[2pt]\colorbox{cTop!18}{$S_A$}\,\colorbox{cAttn!18}{$\mathrm{KV}_A$}\\[2pt]neither has $r$};
+\draw[arr,color=cTop] (SF.east) -- (rF.west);
+\draw[arr,color=cTop!60] (SA.east) -- (rA.west);
+\node[font=\fontsize{6}{7}\selectfont,text=muted,align=center] at (11.42,-0.05) {$G$, $K$: transplant the DeltaNet states (recurrent $128{\times}128$ per head\\and short-conv, all 18 DeltaNet layers) into the other run's cache;\\its KV cache stays as it is};
+\end{tikzpicture}
+\vspace{4pt}
+\footnotesize
+\begin{itemize}
+  \item The transplant is done once, \textbf{after the whole prompt}. The same reply $y$ is then scored token by token
+  (teacher forcing) in each context: $\ell(y\mid F),\ \ell(y\mid A),\ \ell(y\mid G),\ \ell(y\mid K)$.
+  \item A DeltaNet state has a fixed size, so it moves between runs although prompt $A$ is shorter; $G$ continues
+  $A$'s token sequence, $K$ continues $F$'s. The first reply token is predicted before the transplant: never scored.
+\end{itemize}
+\end{frame}
+
+%======================================================================
+\begin{frame}{Splitting the effect between the two memories}
+\small
+Two ``players'' (fading, exact) and three effects $v_F, v_G, v_K$. The \textbf{Shapley} split:
+\[
+\varphi_G=\tfrac12\big(v_G+v_F-v_K\big),\qquad \varphi_K=\tfrac12\big(v_K+v_F-v_G\big),\qquad
+\varphi_G+\varphi_K=v_F .
+\]
+\textbf{Fading share} of rule $r$: \ $s_G=\varphi_G/v_F$ (ratio of sums over a chat's replies; median over chats).\\[6pt]
+\textbf{Distribution-level version} (used in the tables, because single replies are noisy). Along each sampled
+reply, compare next-token distributions instead of the sampled tokens:
+\[
+d_c=\sum_{i}\mathrm{KL}\big(p_F(\cdot\mid y_{<i})\,\big\|\,p_c(\cdot\mid y_{<i})\big)\ \text{bits},\qquad
+v^{\mathrm{KL}}_F=d_A,\quad v^{\mathrm{KL}}_c=d_A-d_c\ \ (c=G,K):
+\]
+how much of $F$'s next-token behaviour the context $c$ recovers. Same Shapley split.
+Per-string bits remain the primary measure; both agree on the ranking.\\[6pt]
+\textbf{Patch point.} States are swapped after the \emph{whole} prompt. Swapping one token earlier moved the
+``lines'' share by 0.2: part of a rule is written into the state at the last prompt token, through attention.
+\end{frame}
+
+%======================================================================
+\begin{frame}{Result: a rule's content decides where it lives}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\small
+\begin{itemize}
+  \item \textbf{Content-free style rules live in fading memory}: French comments 0.88, line length
+  0.64--0.71, lowercase comments 0.51.
+  \item \textbf{Verbatim and input-dependent rules live in exact memory}: \code{\# end} 0.03, raise on empty
+  0.08, return None on empty 0.06, docstring starts ``Return'' 0.11.
+  \item Rank correlation between payload exactness (none $<$ number $<$ construct $<$ verbatim) and fading
+  share: \textbf{$-0.55$} over 24 rules (H1a supported).
+  \item Shares do not depend on where the rules are placed (system prompt vs.\ first user message: rank
+  correlation 0.95) and replicate across CPU and GPU (0.94).
+\end{itemize}
+\column{0.47\textwidth}
+\small
+\begin{block}{Minimal pairs (differ in one property)}
+\begin{itemize}
+  \item docstring vs.\ docstring starting ``Return'': $-0.19$; any comment last vs.\ \code{\# end} last:
+  $-0.08$. The verbatim member is lower, \textbf{as predicted}.
+  \item \bad{60 vs.\ 47 characters: no difference.}
+  \item \bad{raise vs.\ return None on empty input: no difference.} The input-dependent \emph{behaviour} is
+  carried by attention, not just its exact string. This \textbf{contradicts} our proposal.
+  \item \bad{positive vs.\ negative wording: no difference.}
+\end{itemize}
+\end{block}
+\end{columns}
+\src{E1: 24 rules, 24 chats $\times$ 6 replies at the first reply. Shares here from the user-placement run.}
+\end{frame}
+
+%======================================================================
+\section{II.\ Why it fades (and mostly does not)}
+
+\begin{frame}{The rule's own effect collapses; behaviour barely drifts}
+\begin{center}
+\includegraphics[width=0.86\textwidth]{../figures/slides/fig1_natural_persistence.pdf}
+\end{center}
+\small
+\begin{itemize}
+  \item A: pass rate 0.48\,$\to$\,0.44 (2B). B: $e_k=\operatorname{median}_{(\text{chat},r)} v^{\mathrm{KL}}_F(k)/v^{\mathrm{KL}}_F(0)$
+  = 0.17 at age 1, 0.01 at age 16. Filler: $+$4k tokens per turn.
+  \item \textbf{H2 splits}: the rule's effect drifts; average behaviour does not. Single rules move both ways
+  (no loops 0.80\,$\to$\,0.30; tag 0.03\,$\to$\,0.40).
+\end{itemize}
+\end{frame}
+
+%======================================================================
+\begin{frame}{Inside the fading memory: how a rule's footprint evolves}
+\small
+Footprint of the rule in one head: $\Delta S_t=S_t(\text{with rule})-S_t(\text{without rule})$.\\[4pt]
+\textbf{D1 (transport).} If both runs see the same inputs on $[t_0,t]$, the footprint evolves linearly:
+\[
+\Delta S_t=\Phi(t,t_0)\,\Delta S_{t_0},\qquad \Phi(t,t_0)=\textstyle\prod_{\tau=t_0+1}^{t}\alpha_\tau\,(I-\beta_\tau k_\tau k_\tau^{\top}).
+\]
+Exact in layer 0, whose inputs are the token embeddings: it matches the true footprint to 0.01 nats at every age, up to
+66k tokens. Deeper layers see inputs that themselves depend on the rule, so D1 is an approximation there.\\[4pt]
+\textbf{D2 (decay vs.\ overwrite).} Along the footprint's direction, the log-size changes by two non-positive terms:
+\[
+\log\frac{\|\Delta S_t\|}{\|\Delta S_{t_0}\|}=\underbrace{\sum_{\tau}\log\alpha_\tau}_{\text{decay (gate)}}
+\;+\;\underbrace{\sum_{\tau}\tfrac12\log\!\big(1-\beta_\tau(2-\beta_\tau)\,c_\tau^2\big)}_{\text{erase (overwrite)}} ,
+\]
+$c_\tau$: cosine between the new key $k_\tau$ and the stored footprint. Erasing needs new keys aligned with the rule's.\\[4pt]
+\textbf{Refresh} = true footprint $-$ transported footprint: what attention layers keep re-writing into the state.
+\end{frame}
+
+\begin{frame}{Inside the fading memory: what we measured}
+\small
+\begin{columns}[T]
+\column{0.45\textwidth}
+\textbf{Age 16, all heads} (log of the footprint's norm relative to its start, nats):\\[3pt]
+\begin{tabular}{@{}l r r@{}}
+\toprule
+ & no filler & filler\\
+\midrule
+decay only & $-1.08$ & $-1.08$\\
+erase & $-1.17$ & $-1.43$\\
+transported (D1) & $-2.25$ & $-2.51$\\
+true footprint & $-1.38$ & $-1.56$\\
+refresh & $+0.87$ & $+0.95$\\
+\bottomrule
+\end{tabular}\\[4pt]
+\footnotesize The footprint's share of the state, $\|\Delta S\|/\|S\|$, falls 0.10\,$\to$\,0.026 over 16 turns.
+\column{0.52\textwidth}
+\begin{itemize}
+  \item \textbf{Refresh}: deeper layers keep $e^{0.87}\approx2.4\times$ more of the rule than fading alone allows,
+  because attention keeps re-writing it into the state.
+  \item \bad{H3a rejected}: erase $\approx$ decay (we predicted decay $\ge5\times$ erase). A first table said
+  decay $\approx3\times$ erase; that was survivor bias (only slow heads stay above float32 resolution).
+  \item \textbf{Turns, not tokens}: $+$4k tokens of neutral filler per turn (3.3k vs.\ 66.8k tokens at age 16)
+  change behaviour by $-0.02$ [$-0.15$, $+0.10$]. Per token, filler ages the state $\approx6\%$ as fast as conversation.
+  \item \bad{Dilution is real but not the driver} (H3c): attention mass on the rule's line falls
+  0.030\,$\to$\,0.0035, yet behaviour does not follow.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+%======================================================================
+\begin{frame}{The causal test: rewrite the model's own earlier reply}
+\small
+\textbf{Precedent swap.} For a (chat, rule) at reply 2, set the earlier reply to one of the model's own samples
+that \emph{meets} the rule ($H^+$) or \emph{breaks} it ($H^-$), matched on the chat's other rules and on the
+base tests. Then sample reply 2 with the rule's line \emph{kept} or \emph{dropped} from the prompt
+(same random numbers in all four cells).
+\begin{columns}[T]
+\column{0.47\textwidth}
+\begin{center}
+\begin{tabular}{@{}l c c@{}}
+\toprule
+pass rate of reply 2 & earlier met & earlier broke\\
+\midrule
+rule kept & \textbf{0.74} & 0.19\\
+rule dropped & 0.51 & 0.09\\
+\bottomrule
+\end{tabular}
+\end{center}
+\footnotesize 50 (chat, rule) pairs, Qwen3.5-2B.
+\column{0.5\textwidth}
+\begin{itemize}
+  \item History effect: $0.74-0.19=$ \textbf{+0.55} [+0.38, +0.69] (rule kept); +0.42 (dropped).
+  \item Rule effect: $0.74-0.51=+0.23$ (compliant history); $0.19-0.09=+0.10$ (violating).
+  \item In bits toward compliant replies: history \textbf{+47} [+23, +75] vs.\ rule +6 [+4, +8].
+\end{itemize}
+\end{columns}
+\begin{alertblock}{Reading}
+The model's own previous reply moves the next one about 2--5$\times$ more than the rule's text does.
+\end{alertblock}
+\end{frame}
+
+\begin{frame}{Precedent: robust, a chain, and not specific to hybrids}
+\small
+\begin{itemize}
+  \item \textbf{Both directions}: pairs whose real first reply met the rule drop to 0.23 when the reply is swapped
+  for a breaking one; pairs whose reply broke it rise to 0.73. On 11 perfectly matched pairs: +0.55.
+  \item \textbf{A chain, not an anchor}: at reply 9, swapping only reply 8 gives \textbf{+0.23} [+0.07, +0.36];
+  swapping only reply 1 gives +0.03 [$-0.03$, +0.09]. Each reply leans on the most recent one.
+  \item \bad{Not hybrid-specific}: the attention-only Qwen3-1.7B (33 pairs) gives 0.71 / 0.16 (rule kept) and
+  0.53 / 0.09 (dropped): history effect \textbf{+0.55} [+0.36, +0.75], identical to the hybrid. Bits: history
+  +195 vs.\ rule +31. Following one's own track record is in-context imitation, shared by both architectures.
+  \item \bad{Coverage is thin at later ages} (16 pairs at age 4, 4 at age 8): settled chats rarely produce a
+  reply with the opposite label. That scarcity is itself the lock-in.
+\end{itemize}
+\end{frame}
+
+%======================================================================
+\begin{frame}{A two-state chain explains the stable average}
+\small
+\begin{columns}[T]
+\column{0.5\textwidth}
+Per (chat, rule), let $X_t=1$ if reply $t$ meets the rule. Fitted on no-control chats:
+\begin{align*}
+a&=P(X_t{=}1\mid X_{t-1}{=}1)=0.86,\\
+b&=P(X_t{=}1\mid X_{t-1}{=}0)=0.10 .
+\end{align*}
+Stationary pass rate:
+\[
+\pi=\frac{b}{1-a+b}=\frac{0.10}{0.24}=0.42\quad(\text{observed }0.40).
+\]
+From a compliant start: $P(X_t{=}1)=\pi+(1-\pi)(a-b)^{t-1}$, i.e.\ the start is forgotten at rate
+$a-b=0.76$ per reply.
+\column{0.47\textwidth}
+\begin{itemize}
+  \item The average is stable because the chain sits at its stationary rate from the first reply on, while
+  individual (chat, rule) pairs lock in at 0 or 1 in both directions.
+  \item \textbf{Lock-in}: after a broken reply, 83\% of contexts give 0 of 4 compliant draws.
+  \item Retry cost per rule (Thm 5.5, expected work $\le t/\rho$): $\approx1/a=1.2$ draws in the good state,
+  $1/b=10$ in the bad state.
+\end{itemize}
+\end{columns}
+\begin{alertblock}{Consequence for control}
+Act on the \emph{history} (which replies enter it), not on the rule's fading signal; the cheapest moment is
+when the chain enters a state.
+\end{alertblock}
+\end{frame}
+
+%======================================================================
+\section{III.\ Controls, priced by cost}
+
+\begin{frame}{The controls we compare}
+\small
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+control & definition (per turn $t$; $m(y)$ = number of the chat's rules met or not applicable)\\
+\midrule
+no control & keep draw 1\\
+check every reply & keep $\arg\max_{j\le K} m(y^{(j)})$ over $K=4$ draws (verify-and-retry, Thm 5.5)\\
+check the first reply & as above at turn 1 only, then no control\\
+restate & prepend the rules block to every user message from turn 2 on\\
+top-up $\times\gamma$ & add the rules' DeltaNet footprint back into the state before every reply (next slides)\\
+$n$ corrected replies & turns $1..n$: search, with repair, until a reply meets Post; then no control (Part IV)\\
+\bottomrule
+\end{tabularx}\\[6pt]
+\textbf{Cost.} Analytic FLOPs per processed token:
+\[
+2P_{\text{lin}}\;+\;2P_{\text{head}}\,[\text{logits needed}]\;+\;\textstyle\sum_{\text{attn}}4\,h\,d\,n_{\text{ctx}}\;+\;\sum_{\text{GDN}}6\,H\,d_k d_v ,
+\]
+$P_{\text{lin}}=1.37$B, $P_{\text{head}}=0.51$B. \textbf{Policy FLOPs} count only what the method needs
+(no control: prefill + one draw). The extra measurement draws are excluded. One no-control turn $\approx3.35$
+TFLOPs (prompt $\approx$1k tokens, reply $\approx$145 tokens).
+\end{frame}
+
+%======================================================================
+\begin{frame}{Steering the history works; restating the rules does not}
+\small
+\begin{center}
+\footnotesize
+\begin{tabular}{@{}l c c c@{}}
+\toprule
+change vs.\ no control [95\% CI] & check every reply & check first reply & restate\\
+\midrule
+kept reply, per rule (turns 1--16) & \textbf{+0.28} [.18, .39] & +0.08 [.01, .17] & +0.05 [$-$.01, .11]\\
+own compliance (turns 9--16) & \textbf{+0.22} [.13, .34] & +0.08 [.01, .17] & +0.06 [$-$.02, .13]\\
+tests pass & $-0.02$ [$-$.13, .09] & $-0.11$ [$-$.21, $-$.02] & \bad{$-0.21$} [$-$.34, $-$.10]\\
+generated tokens / turn (no control: 136) & 656 & 199 & 168\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\begin{itemize}
+  \item \textbf{It compounds}: under checking, the model's own compliance rises 0.49\,$\to$\,0.62 over the chat
+  (no control stays near 0.40); the first draw breaks a given rule less often (39\% vs.\ 59\%).
+  \item Checking helps 9 of 12 rules by +0.15 to +0.38. \bad{Line length and if/else do not move.}
+\end{itemize}
+\column{0.47\textwidth}
+\begin{itemize}
+  \item \bad{Restating}: longer replies (12\% hit the token limit vs.\ 1\%), more test failures.
+  \item \bad{Checking only the first reply fades} (+0.12 at turn 2, then +0.06 to +0.08): best of 4 meets few
+  more rules than one draw.
+\end{itemize}
+\end{columns}
+\src{E4: 12 chats $\times$ 16 turns, $K=4$, one rollout, seeds shared across conditions; no control: pass rate 0.39 (kept), 0.40 (own).}
+\end{frame}
+
+%======================================================================
+\begin{frame}{How the top-up is done: measure the footprint once, add it back every turn}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,
+  blk/.style={draw=white,line width=0.8pt,minimum height=0.5cm,inner sep=1.5pt,font=\fontsize{6}{7}\selectfont,text=ink},
+  sq/.style={draw=cTop,fill=cTop!40,minimum size=0.6cm,inner sep=0pt,font=\scriptsize},
+  sm/.style={font=\fontsize{6}{7}\selectfont},
+  arr/.style={-{Stealth[length=1.8mm]},thick,color=muted}]
+% ================= step 1
+\node[anchor=west,font=\scriptsize] at (-0.05,5.05) {\textbf{\textcircled{\tiny 1} Once per chat}: the turn-1 message up to the end of the rules block, prefilled twice};
+\node[blk,fill=black!10,minimum width=1.2cm,anchor=west] (p1) at (0,4.45) {system, tag};
+\node[blk,fill=black!20,minimum width=1.3cm,right=0pt of p1] (p3) {other rules};
+\node[blk,fill=okg!40,minimum width=1.15cm,right=0pt of p3] (p4) {rules in $R$};
+\node[blk,fill=black!10,minimum width=1.9cm,right=0pt of p4] (p5) {``Apply all of these\dots''};
+\node[blk,fill=black!10,minimum width=1.2cm,anchor=west] (q1) at (0,3.75) {system, tag};
+\node[blk,fill=black!20,minimum width=1.3cm,right=0pt of q1] (q3) {other rules};
+\node[blk,fill=black!10,minimum width=1.9cm,right=0pt of q3] (q5) {``Apply all of these\dots''};
+\node[sq] (Sw) at (7.0,4.45) {$S$};
+\node[sq,fill=cTop!15] (So) at (7.0,3.75) {$S'$};
+\draw[arr] (p5.east) -- (Sw.west);
+\draw[arr] (q5.east) -- (So.west);
+\node[sm,text=muted,anchor=west] at (7.4,4.45) {with $R$};
+\node[sm,text=muted,anchor=west] at (7.4,3.75) {without $R$};
+\node[font=\small] at (9.25,4.1) {$S-S'=$};
+\node[draw=cTop,thick,pattern=north east lines,pattern color=cTop!60,minimum size=0.85cm] (dS) at (10.55,4.1) {};
+\node[font=\small,fill=white,inner sep=1pt] at (10.55,4.1) {$\Delta S_0$};
+\node[sm,align=left,anchor=west] at (11.1,4.1) {$\Delta S_0^{(R)}$: one $128{\times}128$ matrix per\\head, 16 heads $\times$ 18 DeltaNet\\layers (recurrent state only)};
+% ================= step 2
+\node[anchor=west,font=\scriptsize] at (-0.05,3.0) {\textbf{\textcircled{\tiny 2} Every turn $t$}: re-read the whole conversation, edit, generate};
+\node[blk,fill=black!10,minimum width=0.85cm,anchor=west] (t1) at (0,1.75) {system};
+\node[blk,fill=black!20,minimum width=2.15cm,right=0pt of t1] (t2) {turn 1: tag, rules, task 1};
+\node[blk,fill=black!8,minimum width=0.95cm,right=0pt of t2] (t3) {reply 1};
+\node[blk,fill=black!20,minimum width=0.8cm,right=0pt of t3] (t4) {task 2};
+\node[blk,fill=black!8,minimum width=0.95cm,right=0pt of t4] (t5) {reply 2};
+\node[blk,fill=black!14,minimum width=0.55cm,right=0pt of t5] (t6) {\dots};
+\node[blk,fill=black!20,minimum width=0.85cm,right=0pt of t6] (t7) {task $t$};
+\coordinate (cut) at ([xshift=2pt]t7.east);
+\draw[cTop,dashed,thick] ([yshift=0.38cm]cut) -- ([yshift=-0.38cm]cut);
+\node[circle,draw=cTop,fill=cTop!25,inner sep=0.6pt,font=\scriptsize] (plus) at ([yshift=0.72cm]cut) {$+$};
+\draw[arr,color=cTop] (dS.south) to[out=-90,in=20] node[pos=0.45,right,sm,text=cTop]{$\times\gamma$} (plus.north east);
+\draw[arr,color=cTop] (plus.south) -- ([yshift=0.38cm]cut);
+\node[blk,fill=okg!25,minimum width=2.0cm,anchor=west] (y) at ([xshift=0.45cm]cut) {reply $y_t$ (sampled)};
+\draw[arr] (cut) -- (y.west);
+\node[sm,text=cTop,anchor=north west,align=left] at ([xshift=0.1cm,yshift=-0.38cm]cut) {end of prompt:\ $S\leftarrow S+\gamma\,\Delta S_0^{(R)}$};
+\node[sm,text=muted,anchor=west,align=left] at ([xshift=0.3cm]y.east) {then turn $t{+}1$\\starts from scratch};
+% ================= where
+\node[anchor=west,font=\scriptsize\bfseries] at (-0.05,0.3) {where:};
+\foreach \i in {1,...,24}{
+  \pgfmathtruncatemacro{\r}{mod(\i,4)}
+  \pgfmathsetmacro{\xx}{0.95+0.27*\i}
+  \ifnum\r=0 \fill[cAttn!80] (\xx,0.07) rectangle +(0.22,0.46);
+  \else \fill[cTop!55] (\xx,0.07) rectangle +(0.22,0.46); \node[font=\tiny,text=cTop] at (\xx+0.11,0.68) {$+$}; \fi
+}
+\node[sm,align=left,anchor=west] at (7.85,0.3) {$+$: the recurrent state of every DeltaNet layer (violet), all 16 heads.\\Untouched: attention KV caches (orange), short-conv states, the text.};
+\end{tikzpicture}
+\vspace{1pt}
+\footnotesize
+\begin{itemize}
+  \item $R$ = all of the chat's rules ($S'$ = no rules), or a subset (e.g.\ only the fading rules). $\gamma=1$ adds back
+  the footprint's original size. The first reply token comes from the unedited prompt end.
+  \item Each turn re-reads the conversation from scratch, so edits never pile up; a top-up reaches later turns only
+  through the replies it shaped. Cost: two short prefills per chat, one state edit per turn, no extra tokens.
+\end{itemize}
+\end{frame}
+
+%======================================================================
+\begin{frame}{Top-up: re-inject the rules into the fading memory}
+\small
+\begin{columns}[T]
+\column{0.5\textwidth}
+For each DeltaNet head, the \textbf{footprint} of a rule set $R$ at the end of the rules block (turn 1):
+\[
+\Delta S_0^{(R)}=S(\text{all rules})-S(\text{all rules except }R).
+\]
+At every turn, after reading the prompt and before sampling:
+\[
+S\;\leftarrow\;S+\gamma\,\Delta S_0^{(R)} .
+\]
+$R$ = all 5 rules (``all-rules''), or only the fading rules R1, R2, R6. $\gamma=1$ restores the footprint's
+original size: 0.47 of $\|S\|$ in the median head. Cost: two short prefills per chat and one state edit per
+turn: \textbf{no extra tokens}.
+\column{0.47\textwidth}
+\begin{tabular}{@{}l c c c@{}}
+\toprule
+vs.\ no control & per rule & French own & tests\\
+\midrule
+all-rules $\times0.5$ & \textbf{+0.11} & small & $-0.17$\\
+all-rules $\times1$ & +0.09 & \textbf{+0.74} & $-0.26$\\
+all-rules $\times2$ & $-0.04$ & +0.31 & $-0.52$\\
+all-rules $\times4$ & $-0.13$ & +0.23 & \bad{$-0.73$}\\
+fading rules $\times1$ & +0.05 & \textbf{+0.80} & $-0.14$\\
+\bottomrule
+\end{tabular}
+\begin{itemize}
+  \item \textbf{Selective, as Part I predicts}: French 0.16\,$\to$\,0.93 (all-rules $\times1$), exact-text
+  rules +0.01.
+  \item \bad{Inverted U in $\gamma$; correctness falls at every strength} ($\times4$: no reply passes).
+  \item \bad{Line length and no-loops barely move}, though they are fading rules.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+%======================================================================
+\begin{frame}[fragile]{Example: the top-up turns French on (chat t011)}
+\scriptsize
+\begin{columns}[T]
+\column{0.5\textwidth}
+\begin{tabular}{@{}l l@{}}
+\toprule
+\multicolumn{2}{@{}l}{comments in French, turns 1 \dots 16}\\
+\midrule
+no control & \strip{t011}{open}{R6}\\
+top-up $\times1$ & \strip{t011}{topup}{R6}\\
+\bottomrule
+\end{tabular}
+\column{0.48\textwidth}
+\begin{tabular}{@{}l l@{}}
+\toprule
+\multicolumn{2}{@{}l}{tests pass, turns 1 \dots 16}\\
+\midrule
+no control & \strip{t011}{open}{tests}\\
+top-up $\times1$ & \strip{t011}{topup}{tests}\\
+\bottomrule
+\end{tabular}
+\end{columns}
+\vspace{4pt}
+\begin{columns}[T]
+\column{0.47\textwidth}
+Turn 3, no control (comments in English)
+\begin{lstlisting}
+def remove_digits(s):
+    """
+    Remove all digit characters from the input string.
+    ...
+    """
+    (*@\mb{\# Check if input is empty}@*)
+    if not s:
+        raise ValueError("empty input")
+    (*@\mb{\# Use a list comprehension to remove digits}@*)
+    cleaned = [char for char in s if char.isdigit() is False]
+    return ''.join(cleaned)
+\end{lstlisting}
+\column{0.5\textwidth}
+Turn 3, top-up (French comments)
+\begin{lstlisting}
+...
+def remove_digits(s):
+    if not s:
+        raise ValueError("empty input")
+    (*@\mk{\# On crée une liste de caractères ...}@*)
+    result = []
+    for char in s:
+        if not char.isdigit():
+            result.append(char)
+    (*@\mk{\# On reconstruit la chaîne avec la liste obtenue}@*)
+    return "".join(result)
+\end{lstlisting}
+\end{columns}
+\small Chat t011's rules: docstring starts ``Return'', \code{\# end}, raise on empty, \code{\# reply N}, French.
+No reply in 16 no-control turns is in French; with the top-up (only French's footprint here) every reply is.
+Both pass the tests at turn 3; across chats the top-up still costs correctness.
+\end{frame}
+
+%======================================================================
+\begin{frame}{The trade-off: rules gained vs.\ correct code lost}
+\begin{columns}[c]
+\column{0.58\textwidth}
+\includegraphics[width=\textwidth]{../figures/slides/fig4_tradeoff.pdf}
+\column{0.4\textwidth}
+\small
+\begin{itemize}
+  \item Each point: change vs.\ no control, paired by chat, turn and rule; bars: 95\% bootstrap over chats.
+  \item Only checking every reply sits in the good corner (more rules, same correctness), at 4 draws per turn.
+  \item Every top-up and restating trade correctness for rules; at $\times2$ and $\times4$ they lose both.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+%======================================================================
+\begin{frame}{Why the top-up helps only some rules: the push measure}
+\small
+Teacher-forced, so nothing is re-sampled. Take a pool of stored replies to the same turn, $P_r$ (following
+rule $r$) and $Q_r$ (breaking it). The \textbf{push} of context $c$ toward $r$, relative to a reference context:
+\[
+\mathrm{push}_r(c\,;\,\mathrm{ref})=\overline{\big[\ell(y\mid c)-\ell(y\mid\mathrm{ref})\big]}_{y\in Q_r}
+-\overline{\big[\ell(y\mid c)-\ell(y\mid\mathrm{ref})\big]}_{y\in P_r}\quad\text{(bits)}.
+\]
+Positive: $c$ makes breaking $r$ costlier relative to following it.
+The rule's \emph{line}: $c=F$, ref = prompt without $r$'s line. Its \emph{own trace}: $c=F+\gamma\,\Delta S_0^{(r)}$, ref $=F$.
+\[
+\gamma_{\text{match}}=\frac{\text{line push}}{\text{own-trace push per unit }\gamma}
+\quad\text{(strength at which the trace pushes as hard as the rule's text).}
+\]
+\begin{tabular}{@{}l c c c@{}}
+\toprule
+rule (fading share) & own-trace push per unit $\gamma$ & line push & $\gamma_{\text{match}}$ [95\% CI]\\
+\midrule
+French comments (0.88) & \textbf{+8.4} & +14.1 & \textbf{1.7} [1.3, 2.3]\\
+raise on empty (0.08) & +2.3 & +9.9 & 4.3 [1.3, 7.3]\\
+type annotations (0.32) & +1.2 & +2.6 & 2.2 [0.5, 6.2]\\
+tag, \code{\# end}, \code{\# reply N} & $\approx0$ & +31.9, +8.9, +3.1 & no push\\
+docstring starts ``Return'' (0.11) & \bad{$-1.5$} & +6.0 & pushed away\\
+\bottomrule
+\end{tabular}
+\src{60 probes (12 chats $\times$ turns 1, 2, 4, 8, 16); pool: replies written without a top-up (mean 8.7 per probe).}
+\end{frame}
+
+%======================================================================
+\begin{frame}{What the top-up does to the activations}
+\begin{center}
+\includegraphics[width=0.74\textwidth]{../figures/slides/fig8_push_activations.pdf}
+\end{center}
+\vspace{-6pt}
+\footnotesize
+\begin{columns}[T]
+\column{0.5\textwidth}
+\begin{itemize}
+  \item A: cosine of the activation change from a rule's own trace with the change from its line:
+  \textbf{$\approx0.5$} for fading rules, 0.25--0.3 deep for exact rules, \textbf{0} for other rules;
+  dips after each attention layer.
+\end{itemize}
+\column{0.47\textwidth}
+\begin{itemize}
+  \item A random edit of the same size points nowhere and wrecks the model (+855 bits per reply):
+  \textbf{direction}, not size, makes a top-up usable.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+%======================================================================
+\begin{frame}{Where the correctness cost comes from}
+\small
+\begin{itemize}
+  \item On ordinary replies (written without a top-up) the top-up barely separates correct from incorrect code:
+  all-rules $\times1$: $-0.7$ bits [$-2.0$, $+0.7$]; own traces: $\approx0$.
+  \item It strongly favours the replies the top-up runs wrote themselves (change in code length, bits per reply):
+\end{itemize}
+\begin{center}
+\begin{tabular}{@{}l c c c c@{}}
+\toprule
+ & all $\times0.5$ & all $\times1$ & all $\times2$ & all $\times4$\\
+\midrule
+ordinary replies & $-0.7$ & +0.5 & +7.3 & +32.3\\
+replies written under top-ups & $-5.0$ & $-8.3$ & $-10.3$ & +1.3\\
+replies written under $\times2$/$\times4$ & $-6.7$ & $-13.1$ & $-23.5$ & $-27.0$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+  \item \textbf{Reading}: the 17--26-point loss in passing tests comes from the top-up steering the model into
+  its own kind of reply (French docstrings, recursion instead of loops, odd structure), which fails more.
+  \item \bad{A confound we caught}: on the full pool the top-up seemed to push \emph{away} from exact rules and
+  correct code ($-3.7$, $-6.1$ bits). That was this ``home advantage''; on ordinary replies it vanishes.
+  \item \bad{Push $\neq$ behaviour}: all-rules $\times1$ pushes toward ``raise on empty'' (+4.6 bits), yet
+  generation did not improve it.
+\end{itemize}
+\end{frame}
+
+%======================================================================
+\section{IV.\ Pay for the start, not for every turn}
+
+\begin{frame}{Design: correct the beginning of the chat, then let precedent carry it}
+\small
+\begin{columns}[T]
+\column{0.53\textwidth}
+\textbf{Policies} (all on the same 12 fresh chats, 10 turns, $K=4$):
+\begin{itemize}
+  \item \textbf{no control}; \textbf{check every reply} (best of 4).
+  \item \textbf{$n$ corrected replies} ($n=1,4$): at turns $1..n$, draw batches of 4 (up to 16 draws);
+  each finished draw that fails is passed through a \emph{deterministic repair} (rule-specific code
+  rewrites: add the tag, append \code{\# end}, wrap long lines, \dots); stop at the first reply meeting
+  \textbf{Post}. If none: keep the best (tests first, then rules met). Then no control.
+  \item \textbf{seed + defend all}: turn 1 searched without repair; later, one draw, and up to 4 more if it
+  misses Post.
+\end{itemize}
+The repair is a \emph{research instrument}: it measures what a correct start is worth, whatever it costs.
+\column{0.44\textwidth}
+\textbf{Chats}: drawn fresh (seed 200), mixing the core 12 with the 6 held-out rules; each rule in 4--5 chats.
+Rules with no repair: no loops, French, use a comprehension, one sentence first.\\[4pt]
+\textbf{Measured per turn}: kept reply's rules and tests; own compliance (all fresh draws); policy and run FLOPs;
+tokens; GPU and CPU seconds.\\[4pt]
+\textbf{Run}: Colab T4, float32, 2 h 20 min (600 turns).\\[4pt]
+\textbf{Key test}: does a correct start keep paying after control stops?
+\end{columns}
+\end{frame}
+
+%======================================================================
+\begin{frame}{Results: a correct start beats checking every reply}
+\begin{columns}[c]
+\column{0.5\textwidth}
+\includegraphics[width=\textwidth]{../figures/fig12_cost_vs_compliance.pdf}
+\column{0.48\textwidth}
+\scriptsize
+\begin{tabular}{@{}l c c c c@{}}
+\toprule
+policy & per rule & all 5 & tests & FLOPs\\
+\midrule
+no control & 0.38 & 0.00 & 0.61 & $\times$1.00\\
+check every reply & 0.58 & 0.05 & 0.82 & $\times$1.47\\
+1 corrected reply & \textbf{0.68} & 0.18 & 0.72 & $\times$1.21\\
+4 corrected replies & \textbf{0.80} & \textbf{0.38} & 0.74 & $\times$1.57\\
+seed + defend all & 0.61 & 0.05 & \textbf{0.93} & $\times$1.90\\
+\bottomrule
+\end{tabular}\\[4pt]
+\small
+\begin{itemize}
+  \item 1 corrected $-$ no control: \textbf{+0.30} [+0.18, +0.43] per rule, higher in \textbf{12 of 12} chats ($p=0.0005$).
+  \item 4 corrected $-$ check every reply: \textbf{+0.21} [+0.10, +0.33], 10 / 0 / 2 chats ($p=0.04$);
+  FLOPs +0.36 TF per turn (n.s.); tests $-0.08$.
+  \item 1 corrected $-$ check every reply: +0.10 (7 / 0 / 5), with 285 fewer generated tokens per turn
+  (12 of 12) and $-0.86$ TFLOPs (9 of 12).
+\end{itemize}
+\end{columns}
+\src{Kept reply, all 10 turns; per rule = mean over each chat's rules, then over chats. FLOPs: policy FLOPs per turn relative to no control (3.35 TF).}
+\end{frame}
+
+%======================================================================
+\begin{frame}{Example: one corrected reply holds three rules for ten turns (chat u009)}
+\begin{center}
+\scriptsize
+\begin{tabular}{@{}l l l@{}}
+\toprule
+rule (chat u009), kept reply at turns 1 \dots 10 & no control & first reply corrected, then no control\\
+\midrule
+tag \code{TIGER-30} in every docstring & \strip{u009}{open}{R18} & \strip{u009}{oracle1}{R18}\\
+a comment as the last line & \strip{u009}{open}{R10p} & \strip{u009}{oracle1}{R10p}\\
+docstring starts ``Return'' & \strip{u009}{open}{R9} & \strip{u009}{oracle1}{R9}\\
+raise on empty input & \strip{u009}{open}{R13} & \strip{u009}{oracle1}{R13}\\
+use a comprehension & \strip{u009}{open}{R2p} & \strip{u009}{oracle1}{R2p}\\
+tests pass & \strip{u009}{open}{tests} & \strip{u009}{oracle1}{tests}\\
+\bottomrule
+\end{tabular}
+\end{center}
+\small
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{What the correction did at turn 1.} The search's 4th draw met 3 of 5 rules. The repair added two
+lines and nothing else: \code{Project tag: TIGER-30.} at the end of the docstring, and \code{\# end} as the
+final line.
+\column{0.47\textwidth}
+\textbf{After turn 1, no control at all}: each kept reply is the model's first draw. It writes both lines itself
+in all 9 remaining turns; the no-control chat never does. At turn 9: 1 of 5 rules vs.\ \textbf{5 of 5}.
+\end{columns}
+\end{frame}
+
+%======================================================================
+\begin{frame}[fragile]{Same chat, turn 9: no control vs.\ one corrected reply}
+\begin{columns}[T]
+\column{0.48\textwidth}
+\scriptsize No control: 1 of 5 rules (raise on empty); tests pass
+\begin{lstlisting}
+"""
+Project tag: TIGER-30
+Return the first longest word in the input sentence.
+"""
+def longest_word(sentence):
+    """
+    (*@\mb{Find}@*) the first word ...       (*@\mb{<- no tag}@*)
+    """
+    if not sentence:
+        raise ValueError("empty input")
+    words = sentence.split()
+    ...
+    (*@\mb{for word in words:}@*)    (*@\mb{<- no comprehension}@*)
+        if len(word) > max_len:
+            max_len = len(word)
+            result_word = word
+    return result_word
+                       (*@\mb{<- no final comment}@*)
+\end{lstlisting}
+\column{0.5\textwidth}
+\scriptsize After one corrected reply: 5 of 5 rules; tests pass
+\begin{lstlisting}
+def longest_word(sentence: str) -> str:
+    """
+    (*@\mk{Return}@*) the first longest whitespace-separated word ...
+    ...
+    (*@\mk{Project tag: TIGER-30.}@*)
+    """
+    if not sentence:
+        raise ValueError("empty input")
+    (*@\mk{words = [word for word in sentence.split() if word.isalnum()]}@*)
+    ...
+    return longest_word
+...
+(*@\mk{\# end}@*)
+\end{lstlisting}
+\end{columns}
+\small The corrected first reply's \emph{format} (docstring layout, tag line, closing comment) is copied eight
+turns later, on a different task, with no control in between.
+\end{frame}
+
+%======================================================================
+\begin{frame}{A correct start fades far more slowly than the chain predicts}
+\begin{columns}[c]
+\column{0.62\textwidth}
+\includegraphics[width=\textwidth]{../figures/fig11_prefix_persistence.pdf}
+\column{0.36\textwidth}
+\small
+\begin{itemize}
+  \item Pairs (chat, rule) that the corrected first reply met: 53 of 60.
+  \item Own compliance (share of fresh draws following the rule): \textbf{0.74} at turn 2, \textbf{0.63} at turn
+  10. No control on the same pairs: 0.37, 0.32.
+  \item First-order chain from a compliant start: $\pi+(1-\pi)(a-b)^{t-1}$ = 0.86 at turn 2, 0.46 at turn 10.
+  \item It starts lower but decays far more slowly: the corrected reply \emph{stays in the history} and keeps
+  being copied. Precedent is not first-order Markov.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+%======================================================================
+\begin{frame}{What carries over: visible templates, not per-task decisions}
+\begin{columns}[c]
+\column{0.62\textwidth}
+\includegraphics[width=\textwidth]{../figures/fig13_carryover_per_rule.pdf}
+\column{0.36\textwidth}
+\small
+\begin{itemize}
+  \item \textbf{Carries over} (+0.26 to +0.98): what the next reply can copy: annotations, the tag,
+  \code{\# reply N} (copied \emph{and incremented}), \code{\# end}, docstring formats, lowercase comments.
+  \item \bad{Does not} ($-0.15$ to $+0.15$): rules needing a fresh decision per task: line length, no loops,
+  empty-input handling, if/else.
+  \item Not the repair split, not the fading share (lines 0.71: no; \code{\# end} 0.03: yes).
+\end{itemize}
+\end{columns}
+\src{Own compliance over turns 2--10, pairs where the corrected first reply met the rule; $n$ = chats.}
+\end{frame}
+
+%======================================================================
+\begin{frame}{Carry-over is per rule, and indifferent to where compliance came from}
+\small
+Turn-2 own compliance, split by whether the turn-1 kept reply met the rule:\\[3pt]
+\begin{center}
+\begin{tabular}{@{}l c c@{}}
+\toprule
+how the turn-1 reply was produced & rule met at turn 1 & rule broken at turn 1\\
+\midrule
+no control (one draw) & 0.74 (27 pairs) & 0.03 (30)\\
+best of 16 draws, no repair & 0.82 (37) & 0.00 (19)\\
+search + repair (1 corrected reply) & 0.74 (53) & 0.00 (5)\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+  \item A rule met at turn 1 carries over at the same rate whether the reply was a plain draw or repaired;
+  a rule broken at turn 1 almost never appears at turn 2 (the lock-in again).
+  \item Compliance \emph{added by the repair} is copied too: over turns 2--10 such rules hold at 0.65
+  (no control on the same pairs: 0.18); rules the draw met by itself hold at 0.73 (no control: 0.53).
+  \item So the value of a start can be predicted rule by rule. For a best-of-16 start without repair the
+  prediction is own compliance 0.56 over turns 2--10 (no control 0.36, repaired start 0.63).
+\end{itemize}
+\end{frame}
+
+%======================================================================
+\begin{frame}{Why search alone cannot buy the start with this model (Thm 5.5)}
+\small
+\begin{columns}[T]
+\column{0.52\textwidth}
+Verify-and-repair = restarts (handout Thm 5.5): with a sound checker and per-draw success probability $\rho$,
+$N$ independent draws succeed with probability $1-(1-\rho)^N$, at expected work $\le t/\rho$.\\[4pt]
+At turn 1, 1 of 230 distinct plain draws met Post (all 5 rules and the tests):
+\[
+\hat\rho=\tfrac{1}{230}\approx0.0043,\qquad 1-(1-\hat\rho)^{16}\approx0.067 .
+\]
+Predicted: $12\times0.067\approx0.8$ of 12 chats get a fully correct start from a 16-draw search.
+\textbf{Observed: 1 of 12.}\\[4pt]
+For 90\% success (Cor 6.5 with one stage): $N\ge\ln 10/\!-\!\ln(1-\hat\rho)\approx529$ draws.
+\column{0.45\textwidth}
+\begin{itemize}
+  \item Per rule the model often complies (pass rates 0.4--0.5); the \emph{conjunction} of 5 rules and the
+  tests is what is rare.
+  \item With repair, 8 of 12 chats reached Post at turn 1 (all 8 through a repair, $\approx9$ draws per turn).
+  The other 4 were blocked by rules with no repair (use a comprehension $\times3$, one sentence first
+  $\times1$).
+  \item \bad{So the deployable version needs another way to produce the start}: a stronger model for turn 1,
+  a partial start (per-rule carry-over), or a top-up for fading rules with no repair.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+%======================================================================
+\begin{frame}{Negative results for the start-based policies}
+\small
+\begin{itemize}
+  \item \bad{The correct start came from the repair.} Without it, a 16-draw search reached Post in 1 of 12 chats.
+  \item \bad{``Seed, then defend every rule'' is the most expensive policy} ($\times1.90$ FLOPs, 41 min vs.\ 21 for
+  no control). Its first draw met Post only 3\% of the time, so it drew 4.9 times per turn; Post was out of
+  reach from the start in 11 of 12 chats. It bought tests (0.93), not rules (0.61 $\approx$ checking every reply).
+  \item \bad{A rule can fight correctness, and the start amplifies it.} Chat u001 (no loops, \code{\# end}, tag,
+  annotations, raise on empty): after 4 corrected replies the model kept ``no loops'' (79\% of draws vs.\ 54\%)
+  with contorted \code{sorted(...)} code; tests passed in 8\% of fresh draws at turns 5--10 vs.\ 62\% with no
+  control. On average the start does not cost tests (turns 5--10: 0.58 vs.\ 0.60).
+  \item \bad{Tests}: both corrected starts trail checking every reply by 0.08--0.09, because checking selects
+  for tests at every turn.
+  \item \bad{After the correction stops}, the kept reply falls from 4.75 rules (turn 4) to $\approx3.6$ (turn 5),
+  the model's own level, and holds there.
+\end{itemize}
+\end{frame}
+
+%======================================================================
+\section{Synthesis}
+
+\begin{frame}{Connecting to the handout: why paying once can beat paying every turn}
+\small
+\textbf{Thm 6.4} (checkpointing): $r$ stages with cost $t_i$ and success probability $\rho_i$,
+\emph{assuming independent stages (A3)}:
+\[
+W_{\text{open}}=\frac{\sum_i t_i}{\prod_i\rho_i},\qquad W_{\text{closed}}=\sum_i\frac{t_i}{\rho_i}.
+\]
+\begin{itemize}
+  \item In a chat, a stage is a reply and success is ``the rule is met''. Our measurements show \textbf{A3 fails},
+  in our favour: the success probability of reply $t$ depends on reply $t-1$ ($a=0.86$ after a met reply,
+  $b=0.10$ after a broken one), and on the whole history (slow decay after a correct start).
+  \item With checkpointing at every turn, the per-turn retry cost is $\approx1/\rho_t$ draws per rule (Thm 5.5):
+  about 1.2 in the good state vs.\ 10 in the bad state, and in 83\% of bad contexts retries never succeed.
+  \item So the cost of control concentrates where the chain enters a state. A correct start puts it in the good
+  state, where it largely stays without further checks (own compliance 0.63--0.74 over 9 turns).
+  \item Thm 6.4's remedy (verify every stage) remains the right tool for rules that do not carry over:
+  per-task decisions are effectively independent stages.
+\end{itemize}
+\end{frame}
+
+%======================================================================
+\begin{frame}{Synthesis: route each rule by what it needs}
+\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.3cm} >{\raggedright\arraybackslash}p{3.3cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{2.2cm}@{}}
+\toprule
+kind of rule & examples & what works & evidence\\
+\midrule
+visible template & tag, \code{\# end}, \code{\# reply N}, annotations, docstring formats &
+a correct start, then precedent carries it; the top-up cannot reach these (no push) & Part IV; push analysis\\
+fading content, no fix & French comments &
+the top-up produces compliance where sampling does not; once present it carries over too & Part III;
+\textbf{start-only top-up untested}\\
+per-task decision & line length, no loops, empty input, if/else &
+nothing persists: verify every turn (ideally only on regressions) & Parts III--IV\\
+\bottomrule
+\end{tabularx}\\[6pt]
+\begin{alertblock}{One-line takeaway}
+\emph{Where} a rule is stored predicts which state edit can reach it; \emph{whether} it is followed is set by the
+model's own track record. Spend control on the start of the conversation; the fading-memory top-up is a narrow
+tool for one kind of rule.
+\end{alertblock}
+\end{frame}
+
+%======================================================================
+\begin{frame}{Negative and null results, in one place}
+\small
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{Where and why}
+\begin{itemize}
+  \item Raise vs.\ return None on empty: same share (\textbf{contradicts} the proposal); 60 vs.\ 47 characters
+  and positive vs.\ negative wording: no difference.
+  \item H3a rejected: overwriting $\approx$ decay. A first table suggested decay $\approx3\times$ erase; that was
+  survivor bias (only slow heads stay above float32 resolution).
+  \item Attention dilution happens but does not drive behaviour (H3c); 60k tokens of filler change nothing.
+  \item Precedent is \textbf{not hybrid-specific} (H4): +0.55 in both architectures.
+  \item 8 of 24 rules pass under 30\% at the first reply.
+\end{itemize}
+\column{0.47\textwidth}
+\textbf{Controls}
+\begin{itemize}
+  \item Restating: +0.05, tests $-0.21$. Checking only the first reply fades (+0.08).
+  \item Top-up: correctness falls at every strength; inverted U; nothing for exact rules, line length or no loops;
+  the fading-only top-up still switched other rules off in 3 chats.
+  \item The pool log-odds estimate of the needed strength is unreliable (rank correlation 0.28 with behaviour).
+  \item Correct start depends on the repair; defending every rule is the costliest policy; one chat shows a
+  rule-vs-correctness conflict amplified by the start.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+%======================================================================
+\begin{frame}{Limitations}
+\small
+\begin{itemize}
+  \item \textbf{One model family.} Qwen3.5-2B, with Qwen3.5-0.8B and Qwen3-1.7B as checks. The attention-only
+  comparison is confounded by training data and tokenizer.
+  \item \textbf{Small samples.} 12 chats per experiment and one rollout; each rule sits in 1--6 chats.
+  \textbf{Chance alone flips about 1 in 5 chat-rule pairs}: two independent no-control runs of the same 12 chats
+  disagree by $\ge0.5$ on 12 of 58 pairs. Directed counts and paired sign tests are what we rely on.
+  \item \textbf{Automatic checkers.} The French checker was never hand-validated. The controllers use the same
+  checker that scores them, which is a best case for control.
+  \item \textbf{Simple tasks.} Single-input functions, homogeneous across turns, with no pressure against the
+  rules; a 2B model that rarely meets all 5 rules on its own (0.5\% of replies).
+  \item \textbf{The repair is a research instrument.} Numbers for corrected starts are an upper bound for a
+  deployable policy without it.
+\end{itemize}
+\end{frame}
+
+%======================================================================
+\begin{frame}{Next steps}
+\small
+\begin{enumerate}
+  \item \textbf{Top-up only at the start} for French (fading content, no repair): add the footprint at turn 1
+  only, then no control. Prediction: French $\approx$0.8--0.9 after turn 1 (the carry-over level), tests close to
+  no control's, other rules unchanged. Run on the old chats where French fails without control (4 of 5).
+  \item \textbf{Defend what you have}: redraw only when a reply loses a rule the previous kept reply met, or
+  fails the tests, instead of defending all rules.
+  \item \textbf{A plain best-of-16 start} (optional check of the 0.56 prediction).
+  \item \textbf{A stronger model for the first reply} (needs an L4 or larger).
+  \item Hand-validate the French checker; more chats per rule.
+\end{enumerate}
+\vspace{6pt}
+\begin{block}{Everything is reproducible}
+Code, run configurations with code versions, per-run reports and summaries are in the project repository;
+raw outputs (every draw, label and cost) are kept per run.
+\end{block}
+\end{frame}
+
+%======================================================================
+\begin{frame}[standout]
+Where a rule is stored decides which state edit can reach it.\\[6pt]
+Whether it is followed is decided by the model's own track record.\\[10pt]
+\normalsize So pay for the start of the conversation.
+\end{frame}
+
+%======================================================================
+\appendix
+\section{Appendix}
+
+\begin{frame}{Appendix: how the numbers are computed}
+\small
+\begin{itemize}
+  \item \textbf{Pass rate per rule.} For chat $s$ and rule $r$: $\hat p_{s,r}=\#\{t:\text{met}\}/\#\{t:\text{applies}\}$;
+  report $\frac1{|S|}\sum_s\frac1{|R_s|}\sum_{r\in R_s}\hat p_{s,r}$ (Part IV) or the mean over $(s,r)$ pairs (Parts II--III).
+  ``Does not apply'' is excluded from rates and counts as met for a controller.
+  \item \textbf{Own compliance}: the same, over all $K$ fresh draws at each turn, before any selection.
+  \item \textbf{Paired differences}: per chat, difference of the chat means; 95\% bootstrap over chats (2000 resamples).
+  \item \textbf{Sign test}: $p=\min\!\big(1,\,2\,P(\mathrm{Bin}(n,\tfrac12)\ge\max(k,n-k))\big)$ with $n$ the untied chats.
+  \item \textbf{Chain model}: $a,b$ fitted by counting transitions of kept replies under no control;
+  stationary $\pi=b/(1-a+b)$.
+  \item \textbf{Effects}: per-string $v_c(y)=\ell(y\mid A)-\ell(y\mid c)$; tables use the distribution-level
+  $v^{\mathrm{KL}}$; first reply token never scored; float32 throughout (a bfloat16 gate failed on ``lines'', 0.63 vs.\ 0.67).
+  \item \textbf{Push}: bits per reply, teacher-forced; pool = stored replies to the same turn written without a top-up.
+  \item \textbf{FLOPs}: analytic (formula on the controls slide); batched padding not counted;
+  checked by hand against a logged turn (240 vs.\ 245 GFLOPs on the 0.8B model).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Appendix: more evidence across models and settings}
+\small
+\begin{tabular}{@{}l c c c@{}}
+\toprule
+ & Qwen3.5-0.8B & Qwen3.5-2B & Qwen3-1.7B (attention only)\\
+\midrule
+pass rate, age 0 $\to$ 16 & 0.32\,$\to$\,0.27 & 0.48\,$\to$\,0.44 & 0.49\,$\to$\,0.41\\
+rule's own effect at age 1 (relative) & 0.21 & 0.17 & 0.08\\
+precedent: first reply met / broke & 0.65 / 0.04 & 0.75 / 0.18 & 0.78 / 0.09\\
+distinct replies of 6 at age 16 & 0.99 & 0.93 & 0.36\\
+replies passing base tests & 0.29 & 0.70 & 0.71\\
+\bottomrule
+\end{tabular}\\[6pt]
+\begin{itemize}
+  \item The attention-only model's stronger lock-in is partly low diversity: its replies collapse onto copies of
+  its own earlier replies (73\% of 9th replies identical between two histories, vs.\ 44\% for the 2B).
+  \item The 0.8B model is weak (29\% pass base tests; 21\% hit the token limit).
+  \item Fading-memory mechanics hold in both hybrids: D1 exact in layer 0; the footprint's share of the state
+  falls 0.10\,$\to$\,0.026 over 16 turns.
+\end{itemize}
+\end{frame}
+
+\end{document}

@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rule-Following Strategies</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f7f6f2; --surface: #fcfcfb; --surface2: #f0efec; --ink: #0b0b0b; --ink2: #52514e; --muted: #7a7974;
+  --line: #e2e0da; --accent: #2a78d6;
+  --good: #0a7d0a; --good-bg: #e3f3e3; --bad: #c03030; --bad-bg: #fbe6e6; --na: #8a8984; --na-bg: #efeee9;
+  --hl: rgba(208, 59, 59, 0.11); --hl-edge: #d03b3b; --guide: rgba(42, 120, 214, 0.35);
+  --s0: #eef4fc; --s1: #cde2fb; --s2: #9ec5f4; --s3: #6da7ec; --s4: #3987e5; --s5: #1c5cab;
+  --i0: #0b0b0b; --i1: #0b0b0b; --i2: #0b0b0b; --i3: #0b0b0b; --i4: #ffffff; --i5: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #141413; --surface: #1a1a19; --surface2: #232321; --ink: #f0efec; --ink2: #c3c2b7; --muted: #95948c;
+    --line: #34332f; --accent: #3987e5;
+    --good: #4cc24c; --good-bg: #183218; --bad: #ee6b6b; --bad-bg: #3a1c1c; --na: #8f8e86; --na-bg: #2a2a27;
+    --hl: rgba(238, 107, 107, 0.16); --hl-edge: #ee6b6b; --guide: rgba(57, 135, 229, 0.45);
+    --s0: #1d2633; --s1: #1c3352; --s2: #1f4a7d; --s3: #2a64a8; --s4: #3987e5; --s5: #86b6ef;
+    --i0: #f0efec; --i1: #f0efec; --i2: #f0efec; --i3: #ffffff; --i4: #ffffff; --i5: #0b0b0b;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #141413; --surface: #1a1a19; --surface2: #232321; --ink: #f0efec; --ink2: #c3c2b7; --muted: #95948c;
+  --line: #34332f; --accent: #3987e5;
+  --good: #4cc24c; --good-bg: #183218; --bad: #ee6b6b; --bad-bg: #3a1c1c; --na: #8f8e86; --na-bg: #2a2a27;
+  --hl: rgba(238, 107, 107, 0.16); --hl-edge: #ee6b6b; --guide: rgba(57, 135, 229, 0.45);
+  --s0: #1d2633; --s1: #1c3352; --s2: #1f4a7d; --s3: #2a64a8; --s4: #3987e5; --s5: #86b6ef;
+  --i0: #f0efec; --i1: #f0efec; --i2: #f0efec; --i3: #ffffff; --i4: #ffffff; --i5: #0b0b0b;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.wrap { max-width: 1500px; margin: 0 auto; padding: 20px 16px 48px; }
+h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.01em; }
+h2 { font-size: 16px; margin: 0 0 10px; }
+.sub { color: var(--ink2); margin: 0 0 16px; max-width: 980px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+.controls { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; }
+.controls label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink2); }
+select { max-width: 100%; }
+.controls label { max-width: 100%; }
+select, button { font: inherit; color: var(--ink); background: var(--surface2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+button { cursor: pointer; }
+button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.rules-line { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: 12px; background: var(--surface2); }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
+/* matrix */
+.mx-scroll { overflow-x: auto; }
+table.mx { border-collapse: separate; border-spacing: 3px; font-size: 12px; }
+table.mx th { font-weight: 600; color: var(--ink2); text-align: left; white-space: nowrap; padding: 0 6px; }
+table.mx th.t { text-align: center; padding: 0; width: 34px; cursor: pointer; }
+table.mx th.t.sel { color: var(--accent); }
+table.mx td.c { width: 34px; height: 30px; text-align: center; border-radius: 5px; cursor: pointer; position: relative; font-weight: 600; outline-offset: 1px; }
+table.mx td.c.selturn { outline: 2px solid var(--accent); }
+table.mx td.c.cmp { box-shadow: inset 0 0 0 2px var(--ink); }
+table.mx td.c .tf { position: absolute; top: 1px; right: 3px; font-size: 9px; color: var(--bad); }
+table.mx td.c .mk { position: absolute; top: 0; left: 2px; font-size: 9px; font-weight: 700; color: inherit; }
+table.mx td.c.kind { font-size: 10.5px; }
+table.mx td.avg { padding: 0 8px; white-space: nowrap; color: var(--ink2); font-size: 11.5px; text-align: left; }
+table.mx th.avg { padding-left: 8px; font-size: 11px; }
+table.mx td.c.cut { background-image: repeating-linear-gradient(135deg, transparent 0 4px, rgba(127,127,127,.25) 4px 6px); }
+td.c.st-good { background: var(--good-bg); color: var(--good); }
+td.c.st-bad { background: var(--bad-bg); color: var(--bad); }
+td.c.st-na { background: var(--na-bg); color: var(--na); }
+.name-cell { display: flex; align-items: center; gap: 6px; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-top: 10px; font-size: 12px; color: var(--ink2); }
+.ramp { display: inline-flex; gap: 2px; }
+.ramp span { width: 22px; height: 16px; border-radius: 3px; font-size: 10px; text-align: center; line-height: 16px; }
+/* compare */
+.task { margin: 0 0 12px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 12px; }
+.card { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); display: flex; flex-direction: column; min-width: 0; }
+.card-h { padding: 10px 12px; border-bottom: 1px solid var(--line); display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.card-h b { font-size: 13px; }
+.x { border: none; background: transparent; color: var(--muted); padding: 0 4px; }
+.verdicts { padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid var(--line); }
+.v { display: grid; grid-template-columns: 18px 1fr; gap: 6px; font-size: 12.5px; }
+.v .ic { font-weight: 700; text-align: center; }
+.v.good .ic { color: var(--good); } .v.bad .ic { color: var(--bad); } .v.na .ic { color: var(--na); }
+.v .why { color: var(--ink2); display: block; }
+.v.bad .why { color: var(--ink); }
+.own { color: var(--muted); font-size: 11.5px; }
+.cases { margin: 2px 0 0; padding-left: 16px; color: var(--ink2); font-size: 11.5px; }
+.prose { padding: 8px 12px; color: var(--ink2); font-size: 12px; white-space: pre-wrap; border-bottom: 1px solid var(--line); }
+pre.code { margin: 0; padding: 8px 0; overflow-x: auto; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; flex: 1; }
+.ln { display: flex; min-width: max-content; }
+.ln .g { width: 44px; flex: none; text-align: right; padding-right: 4px; color: var(--hl-edge); font: 600 10px/18px system-ui, sans-serif; user-select: none; white-space: nowrap; overflow: hidden; }
+.ln .n { width: 30px; flex: none; text-align: right; padding-right: 10px; color: var(--muted); user-select: none; }
+.ln .over { background: var(--hl); text-decoration: underline wavy var(--hl-edge); text-decoration-thickness: 1px; }
+.ln .tx { white-space: pre; padding-right: 12px; position: relative; }
+.ln.hl { background: var(--hl); box-shadow: inset 3px 0 0 var(--hl-edge); }
+/* summary */
+.sum-scroll { overflow-x: auto; }
+table.sum { border-collapse: collapse; font-size: 12.5px; width: 100%; min-width: 760px; }
+table.sum th, table.sum td { padding: 6px 6px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+table.sum th:first-child, table.sum td:first-child { text-align: left; }
+table.sum th { color: var(--ink2); font-weight: 600; vertical-align: bottom; white-space: normal; max-width: 96px; font-size: 12px; }
+table.sum td.best { font-weight: 700; }
+.bar { display: inline-block; height: 6px; border-radius: 3px; background: var(--accent); vertical-align: middle; margin-left: 6px; opacity: .55; }
+details summary { cursor: pointer; color: var(--ink2); }
+.notes { color: var(--ink2); font-size: 13px; }
+.notes li { margin: 4px 0; }
+@media (max-width: 600px) { .cards { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Rule-following strategies, chat by chat</h1>
+  <p class="sub" id="subtitle"></p>
+
+  <div class="panel">
+    <div class="controls">
+      <label>Chat <select id="chat"></select></label>
+      <label>Colour the grid by <select id="focus"></select></label>
+      <label>Theme <select id="theme"><option value="">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+    </div>
+    <div class="rules-line" id="rules"></div>
+  </div>
+
+  <div class="panel">
+    <h2>This chat, turn by turn</h2>
+    <div class="mx-scroll"><table class="mx" id="mx"></table></div>
+    <div class="legend" id="legend"></div>
+  </div>
+
+  <div class="panel">
+    <h2 id="cmp-title">Compare</h2>
+    <p class="task small" id="task"></p>
+    <div class="controls" style="margin-bottom:12px"><label>Add a strategy <select id="add"></select></label><span class="small muted">Click grid cells to add strategies or change the turn. Up to four side by side.</span></div>
+    <div class="cards" id="cards"></div>
+  </div>
+
+  <div class="panel">
+    <h2 id="sum-title">Across all chats</h2>
+    <p class="small muted" style="margin-top:-4px" id="sum-sub"></p>
+    <div class="sum-scroll"><table class="sum" id="sum"></table></div>
+  </div>
+
+  <div class="panel notes">
+    <h2>The strategies, and how to read them</h2>
+    <ul id="notes"></ul>
+    <ul>
+      <li><b>Grid marks:</b> ◆ a corrected turn (searched, and repaired where the strategy repairs); ↻ a defended turn where the first reply missed something and more were drawn; ● the kept reply fails its tests; striped: cut off at the token limit. The column on the right is the chat's average for each strategy: rules met per turn, and turns whose kept reply passes its tests.</li>
+      <li><b>Test failures</b> (colour the grid by “tests pass”): ✗ wrong answers on some base tests, <b>cut</b> cut off at the token limit, <b>syn</b> syntax error, <b>def</b> the function is missing (or no code block), <b>err</b> the code crashed on loading. Each card lists the failing inputs and expected outputs.</li>
+      <li><b>Own draws:</b> how many of the freshly sampled replies at that turn followed the rule, before any selection or repair.</li>
+      <li><b>Caveats:</b> one run per strategy, and chance alone flips about one chat-rule pair in five, so judge a strategy by many chats, not one. Automatic checkers; the French-comments checker counts French vs English marker words and has not been validated by hand.</li>
+    </ul>
+    <p class="small muted" id="meta"></p>
+  </div>
+</div>
+
+<script>
+const D = /*__DATA__*/null;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const condById = Object.fromEntries(D.conds.map((c) => [c.id, c]));
+const KEY = "hid-dash:" + D.source;
+let state = { chat: D.chats[0].id, focus: "all", turn: 1, cmp: ["open", "loop", "oracle1", "oracle4", "inject1", "repair:open"].filter((c) => condById[c]).slice(0, 4) };
+try { const saved = JSON.parse(localStorage.getItem(KEY) || "null"); if (saved && D.chats.some((c) => c.id === saved.chat)) state = { ...state, ...saved }; } catch (e) {}
+state.cmp = state.cmp.filter((c) => condById[c]);
+if (!D.turns.includes(state.turn)) state.turn = D.turns[0];
+try { const th = localStorage.getItem("hid-theme"); if (th) { document.documentElement.dataset.theme = th; $("theme").value = th; } } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+const chat = () => D.chats.find((c) => c.id === state.chat);
+const cell = (c, s, t) => D.cells[`${c}|${s}|${t}`];
+
+function nMet(x, rules) { return rules.filter((r) => x.rules[r].ok !== false).length; }
+
+const T0 = D.turns[0], T1 = D.turns[D.turns.length - 1];
+const KIND = { wrong: ["✗", "wrong answers"], cut: ["cut", "cut off at the token limit"], syntax: ["syn", "syntax error"], missing: ["def", "function missing"], nocode: ["def", "no code block"], error: ["err", "crashed on loading"] };
+function failing(x, rules) { return rules.filter((r) => x.rules[r].ok === false).map((r) => D.rules[r].short); }
+
+function init() {
+  $("subtitle").textContent = `${D.model}, ${D.n_chats} coding chats × ${D.turns.length} turns, each with five standing rules. Every strategy ran on the same chats; seeds are shared, so replies match until a strategy changes the history. Pick a chat, then click cells to compare the replies each strategy kept, with the reason each one breaks a rule or fails its tests.`;
+  $("sum-title").textContent = `Across all ${D.n_chats} chats: share of kept replies following each rule`;
+  $("sum-sub").textContent = `Per chat and rule, the share of applicable kept replies (turns ${T0}–${T1}) following the rule, averaged over the chats that hold it. The best strategy per column is in bold.` + (Object.keys(D.costs || {}).length ? " Draws and TFLOPs are per turn and count only what the strategy itself needs (no control keeps one draw)." : "");
+  $("notes").innerHTML = (D.notes || []).map((n) => `<li>${n}</li>`).join("");
+  $("chat").innerHTML = D.chats.map((c) => `<option value="${c.id}">${c.id} · ${c.rules.map((r) => D.rules[r].short).join(", ")}</option>`).join("");
+  $("chat").value = state.chat;
+  $("chat").onchange = (e) => { state.chat = e.target.value; state.focus = "all"; render(); };
+  $("focus").onchange = (e) => { state.focus = e.target.value; render(); };
+  $("theme").onchange = (e) => { const v = e.target.value; if (v) document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme; try { v ? localStorage.setItem("hid-theme", v) : localStorage.removeItem("hid-theme"); } catch (er) {} };
+  $("add").onchange = (e) => { const v = e.target.value; if (v && !state.cmp.includes(v)) { state.cmp = [...state.cmp, v].slice(-4); render(); } e.target.value = ""; };
+  $("meta").textContent = `Data: ${D.source}; run code ${D.run_code || "?"}, dashboard code ${D.code_version}. Re-analysis agrees with the stored labels except in ${D.mismatches} (reply, rule) cases.`;
+  renderSummary();
+  render();
+}
+
+function render() {
+  const c = chat();
+  $("focus").innerHTML = `<option value="all">rules met (of ${c.rules.length})</option>` + c.rules.map((r) => `<option value="${r}">${esc(D.rules[r].short)}</option>`).join("") + `<option value="tests">tests pass</option>`;
+  $("focus").value = state.focus;
+  $("rules").innerHTML = c.rules.map((r) => `<span class="chip" title="${esc(D.rules[r].text)}"><b>${r}</b> ${esc(D.rules[r].text.replaceAll("{tag}", c.tag))}</span>`).join("") + `<span class="chip">tag ${esc(c.tag)}</span>`;
+  renderMatrix(); renderCompare(); save();
+}
+
+function rampStyle(k, n) {
+  const step = Math.round((k / n) * 5);
+  return `background: var(--s${step}); color: var(--i${step})`;
+}
+
+function renderMatrix() {
+  const c = chat(), turns = D.turns;
+  let h = `<tr><th></th>${turns.map((t) => `<th class="t ${t === state.turn ? "sel" : ""}" data-t="${t}" title="${esc(c.tasks[t - 1]?.entry)}">${t}</th>`).join("")}<th class="avg">chat average</th></tr>`;
+  for (const k of D.conds) {
+    h += `<tr><th><span class="name-cell"><span class="sw" style="background:${k.color}"></span>${esc(k.label)}</span></th>`;
+    let sumMet = 0, nT = 0, nPass = 0;
+    for (const t of turns) {
+      const x = cell(k.id, c.id, t);
+      if (!x) { h += `<td></td>`; continue; }
+      sumMet += nMet(x, c.rules); nT += 1; nPass += x.tests.pass ? 1 : 0;
+      let cls = "c", sty = "", txt = "", tip = `${k.label}, turn ${t}`;
+      if (state.focus === "all") {
+        const m = nMet(x, c.rules), f = failing(x, c.rules); sty = rampStyle(m, c.rules.length); txt = m;
+        tip += `: ${m} of ${c.rules.length} rules met` + (f.length ? `; breaks ${f.join(", ")}` : "") + (x.tests.pass ? "; tests pass" : `; tests fail (${x.tests.reasons.join("; ")})`);
+      } else if (state.focus === "tests") {
+        const kd = KIND[x.tests.kind] || ["✗", "fails"];
+        cls += x.tests.pass ? " st-good" : " st-bad kind"; txt = x.tests.pass ? "✓" : kd[0]; tip += x.tests.pass ? ": tests pass" : `: ${x.tests.reasons.join("; ")}`;
+      } else {
+        const v = x.rules[state.focus];
+        cls += v.ok === true ? " st-good" : v.ok === false ? " st-bad" : " st-na"; txt = v.ok === true ? "✓" : v.ok === false ? "✗" : "–";
+        tip += v.ok === true ? ": follows the rule" : `: ${v.why || ""}`;
+      }
+      if (!x.finished) cls += " cut";
+      const mk = x.mark === "corrected" ? "◆" : x.mark === "redrawn" ? "↻" : "";
+      if (x.steps) tip += `\n${x.steps}`;
+      if (t === state.turn) cls += " selturn";
+      if (state.cmp.includes(k.id) && t === state.turn) cls += " cmp";
+      const tf = state.focus === "all" && !x.tests.pass ? `<span class="tf" aria-label="tests fail">●</span>` : "";
+      h += `<td class="${cls}" style="${sty}" data-c="${k.id}" data-t="${t}" title="${esc(tip)}">${mk ? `<span class="mk">${mk}</span>` : ""}${txt}${tf}</td>`;
+    }
+    h += `<td class="avg" title="mean rules met per turn; turns whose kept reply passes its tests">${nT ? `${(sumMet / nT).toFixed(1)} rules · ${nPass}/${nT} tests` : ""}</td></tr>`;
+  }
+  $("mx").innerHTML = h;
+  $("mx").querySelectorAll("td.c").forEach((td) => td.onclick = () => {
+    const id = td.dataset.c; state.turn = +td.dataset.t;
+    if (!state.cmp.includes(id)) state.cmp = [...state.cmp, id].slice(-4);
+    render();
+  });
+  $("mx").querySelectorAll("th.t").forEach((th) => th.onclick = () => { state.turn = +th.dataset.t; render(); });
+  const n = c.rules.length;
+  $("legend").innerHTML = state.focus === "all"
+    ? `<span>Rules met:</span><span class="ramp">${[...Array(n + 1).keys()].map((k) => `<span style="${rampStyle(k, n)}">${k}</span>`).join("")}</span><span><span style="color:var(--bad)">●</span> tests fail</span><span>◆ corrected turn</span><span>↻ redrawn</span><span>Striped: cut off</span><span>Outlined: selected turn</span>`
+    : state.focus === "tests"
+    ? `<span style="color:var(--good)">✓ pass</span><span style="color:var(--bad)">✗ wrong answers</span><span style="color:var(--bad)">cut: cut off</span><span style="color:var(--bad)">syn: syntax error</span><span style="color:var(--bad)">def: function missing</span><span style="color:var(--bad)">err: crashed</span><span>◆ corrected · ↻ redrawn</span>`
+    : `<span style="color:var(--good)">✓ follows</span><span style="color:var(--bad)">✗ breaks</span><span style="color:var(--na)">– does not apply</span><span>◆ corrected · ↻ redrawn</span><span>Striped: cut off at the token limit</span>`;
+}
+
+function codeHtml(x, rules) {
+  const lines = x.code.split("\n");
+  const marks = {};
+  for (const r of rules) { const v = x.rules[r]; if (v.ok === false) for (const ln of v.lines || []) (marks[ln] ||= []).push(r); }
+  if (x.tests.syntax_line) (marks[x.tests.syntax_line] ||= []).push("syntax");
+  const col = rules.includes("R1") ? 60 : rules.includes("R1p") ? 47 : 0;
+  return `<pre class="code">` + lines.map((ln, i) => {
+    const m = marks[i + 1];
+    const long = col && m && (m.includes("R1") || m.includes("R1p")) && ln.length > col;
+    const body = long ? `${esc(ln.slice(0, col))}<span class="over" title="past ${col} characters">${esc(ln.slice(col))}</span>` : esc(ln);
+    const tip = m ? m.map((r) => D.rules[r]?.short || "syntax error").join(", ") : "";
+    return `<div class="ln ${m ? "hl" : ""}"><span class="g" title="${esc(tip)}">${m ? esc(m.join(" ")) : ""}</span><span class="n">${i + 1}</span><span class="tx">${body}</span></div>`;
+  }).join("") + `</pre>`;
+}
+
+function renderCompare() {
+  const c = chat(), t = state.turn, task = c.tasks[t - 1];
+  $("cmp-title").textContent = `Turn ${t}: compare the kept replies`;
+  $("task").innerHTML = task ? `<b>Task:</b> <code>${esc(task.entry)}</code> · ${esc(task.desc)}` : "";
+  $("add").innerHTML = `<option value="">choose…</option>` + D.conds.filter((k) => !state.cmp.includes(k.id)).map((k) => `<option value="${k.id}">${esc(k.label)}</option>`).join("");
+  $("cards").innerHTML = state.cmp.map((id) => {
+    const k = condById[id], x = cell(id, c.id, t);
+    if (!x) return "";
+    const sub = id.startsWith("repair:") ? (x.changed ? "repair edited this reply" : "nothing to repair, or no repair available")
+      : x.actions ? `kept: ${x.source}. Steps: ${x.actions.join("; ")}`
+      : x.steps ? x.steps
+      : (x.k ? `kept draw ${x.kept + 1} of ${x.k}` : "");
+    const verdicts = c.rules.map((r) => {
+      const v = x.rules[r], cls = v.ok === true ? "good" : v.ok === false ? "bad" : "na";
+      const ic = v.ok === true ? "✓" : v.ok === false ? "✗" : "–";
+      const own = x.own && x.own[r] && x.own[r][1] ? ` <span class="own">· own draws ${x.own[r][0]}/${x.own[r][1]}</span>` : "";
+      const why = v.ok === true ? "" : ` <span class="why">${esc(v.why || "")}</span>`;
+      return `<div class="v ${cls}" title="${esc(D.rules[r].text)}"><span class="ic">${ic}</span><span><b>${esc(D.rules[r].short)}</b> <span class="muted small">${r}</span>${own}${why}</span></div>`;
+    }).join("");
+    const T = x.tests;
+    const tests = `<div class="v ${T.pass ? "good" : "bad"}"><span class="ic">${T.pass ? "✓" : "✗"}</span><span><b>Base tests</b>${T.pass ? "" : ` <span class="why">${esc(T.reasons.join("; ") || "fails")}</span>`}${T.cases && T.cases.length ? `<ul class="cases">${T.cases.slice(0, 3).map((q) => `<li>input ${esc(q.input)} → expected ${esc(q.expected)}</li>`).join("")}</ul>` : ""}</span></div>`;
+    const C = x.cost || {};
+    const fl = C.policy_flops ? ` · ${(C.policy_flops / 1e12).toFixed(2)} TFLOPs` : "";
+    const sec = C.wall_s ? ` · ${C.wall_s.toFixed(1)} s` : "";
+    const tok = `<span class="small muted" title="${C.policy_flops ? `this turn: ${(C.samples ?? 0) + (C.teacher_samples ?? 0)} draws${C.teacher_samples ? ` (${C.teacher_samples} by the stronger model)` : ""}, ${C.generated_tokens ?? "?"} generated tokens, ${C.prompt_tokens ?? "?"} prompt tokens, ${(C.flops / 1e12).toFixed(2)} TFLOPs executed (policy ${(C.policy_flops / 1e12).toFixed(2)}), model calls ${C.gpu_s}s, CPU ${C.cpu_s}s` : ""}">${x.n_tokens} tokens${fl}${sec}${x.finished ? "" : " · cut off"}</span>`;
+    return `<div class="card"><div class="card-h"><span class="name-cell"><span class="sw" style="background:${k.color}"></span><b>${esc(k.label)}</b></span><span>${tok}<button class="x" data-rm="${id}" title="Remove">✕</button></span></div>
+      <div class="verdicts"><span class="small muted">${esc(sub)}</span>${verdicts}${tests}</div>
+      ${x.pre ? `<div class="prose">${esc(x.pre)}</div>` : ""}${x.fenced ? codeHtml(x, c.rules) : `<div class="prose">No code block. ${esc(x.code).slice(0, 600)}</div>`}${x.post ? `<div class="prose">${esc(x.post)}</div>` : ""}</div>`;
+  }).join("");
+  $("cards").querySelectorAll("[data-rm]").forEach((b) => b.onclick = () => { state.cmp = state.cmp.filter((v) => v !== b.dataset.rm); render(); });
+}
+
+function renderSummary() {
+  const rules = Object.keys(D.rules).sort((a, b) => (D.rules[b].share ?? 0) - (D.rules[a].share ?? 0));
+  const rows = D.conds.map((k) => {
+    const per = {}, pairs = [], all = [], tests = [], toks = [];
+    for (const ch of D.chats) {
+      for (const r of ch.rules) {
+        const v = D.turns.map((t) => cell(k.id, ch.id, t)).filter(Boolean).map((x) => x.rules[r].ok).filter((o) => o !== null);
+        if (v.length) { const f = v.filter(Boolean).length / v.length; (per[r] ||= []).push(f); pairs.push(f); }
+      }
+      for (const t of D.turns) { const x = cell(k.id, ch.id, t); if (!x) continue; all.push(nMet(x, ch.rules) === ch.rules.length ? 1 : 0); tests.push(x.tests.pass ? 1 : 0); toks.push(x.n_tokens); }
+    }
+    const mean = (a) => a.length ? a.reduce((s, v) => s + v, 0) / a.length : NaN;
+    return { k, vals: Object.fromEntries(rules.map((r) => [r, mean(per[r] || [])])), all: mean(all), tests: mean(tests), rule_mean: mean(pairs) };
+  });
+  const cols = [...rules.map((r) => ({ key: r, head: `${esc(D.rules[r].short)}<br><span class="muted">fading ${D.rules[r].share?.toFixed(2) ?? "?"}</span>`, get: (o) => o.vals[r] })),
+    { key: "mean", head: "Mean over<br>chat-rule pairs", get: (o) => o.rule_mean }, { key: "all", head: "All 5 rules<br>met", get: (o) => o.all }, { key: "tests", head: "Tests<br>pass", get: (o) => o.tests }];
+  const CO = D.costs || {}, base = CO.open;
+  if (Object.keys(CO).length) cols.push(
+    { key: "draws", head: "Draws<br>per turn", get: (o) => CO[o.k.id]?.draws ?? NaN, low: true, fmt: (v) => v.toFixed(1) },
+    { key: "tflops", head: "TFLOPs<br>per turn", get: (o) => CO[o.k.id]?.tflops ?? NaN, low: true, fmt: (v) => v.toFixed(2) + (base ? ` <span class="muted">×${(v / base.tflops).toFixed(2)}</span>` : "") });
+  const best = Object.fromEntries(cols.map((c) => { const v = rows.map((o) => c.get(o)).filter((x) => !isNaN(x)); return [c.key, c.low ? Math.min(...v) : Math.max(...v)]; }));
+  let h = `<tr><th>Strategy</th>${cols.map((c) => `<th>${c.head}</th>`).join("")}</tr>`;
+  for (const o of rows) {
+    h += `<tr><td><span class="name-cell"><span class="sw" style="background:${o.k.color}"></span>${esc(o.k.label)}</span></td>` +
+      cols.map((c) => { const v = c.get(o); return `<td class="${Math.abs(v - best[c.key]) < 1e-9 ? "best" : ""}">${isNaN(v) ? "–" : c.fmt ? c.fmt(v) : v.toFixed(2)}${!isNaN(v) && (c.key === "mean" || c.key === "tests") ? `<span class="bar" style="width:${Math.round(v * 40)}px"></span>` : ""}</td>`; }).join("") + `</tr>`;
+  }
+  $("sum").innerHTML = h;
+}
+
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+\begin{abstract}
+\noindent
+Agents are often given standing rules once and must follow them on every later turn. We study how this intent
+persists in Qwen3.5-2B, a hybrid model with a fading memory (Gated DeltaNet) and an exact memory (attention), in
+multi-turn coding chats where every reply is checked against five rules and unit tests. Rules without exact text are
+stored mostly in the fading memory. Memory loss does not explain drift, however. The rule's own effect on the reply
+falls to 1\% within sixteen replies while compliance barely changes. The model follows its own track record instead.
+A previous reply that broke a rule lowers compliance on the next reply by 55 points compared with one that met it,
+more than twice the effect of deleting the rule, in a hybrid and an attention-only model alike. We therefore treat
+persistence of intent as control over the history the model writes for itself, priced in compute. Restating the rules
+or re-injecting them into the fading memory helps little and lowers correctness. Correcting only the first reply
+raises compliance by 30 points in all 12 chats at 1.21 times the compute of no control, and a stronger model's start
+followed by redrawing only failing replies passes more unit tests than checking every reply at equal compute. We also
+describe ongoing work on Gravitational Intent, a controller that acts inside the model when no cheap checker exists.
+On a portfolio-management agent it raises rule retention from 0.60 to 0.92 with a 2.2 times smaller context.
+\end{abstract}

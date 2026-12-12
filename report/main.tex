@@ -1,0 +1,78 @@
+% Final report, CS 269 Seminar 3 (Fall 2026).
+% Build:  cd report && latexmk -pdf main.tex      (figures: uv run --no-project --with matplotlib python report/make_figures.py)
+\documentclass[11pt]{article}
+
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb}
+\usepackage{newtxtext,newtxmath}
+\usepackage[varqu,scaled=0.95]{zi4}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,array,multirow}
+\usepackage[table]{xcolor}
+\usepackage[round,sort]{natbib}
+\usepackage{enumitem}
+\usepackage[font=small,labelfont=bf,skip=4pt]{caption}
+\usepackage{subcaption}
+\usepackage[most]{tcolorbox}
+\usepackage{pifont}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=blue!55!black,urlcolor=blue!55!black]{hyperref}
+\usepackage[capitalise,noabbrev,nameinlink]{cleveref}
+
+\setlist{itemsep=2pt,topsep=3pt,parsep=0pt}
+\setlength{\parskip}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\captionsetup[table]{position=top}
+
+% ---------------------------------------------------------------- macros
+% Repository. TODO before submission: point this at the fresh public repository.
+\newcommand{\repourl}{https://github.com/sainathvav/persistence-of-intent}
+\newcommand{\repofile}[1]{\href{\repourl/blob/main/#1}{\nolinkurl{#1}}}
+% Course material by number: handout [H, Thm. 2.11], lectures [L8, S12] (lecture 8, slide 12), project slides [P, S4].
+\newcommand{\Hd}[1]{[H,~#1]}
+\newcommand{\Lec}[2]{[L#1,~#2]}
+\newcommand{\Prj}[1]{[P,~#1]}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\eg}{e.g.,\ }
+\newcommand{\cf}{cf.\ }
+\newcommand{\ie}{i.e.,\ }
+\newcommand{\vs}{vs.\ }
+% Draft scaffolding (remove before submission).
+\newcommand{\todo}[1]{\textcolor{red!70!black}{[\textbf{TODO:} #1]}}
+\newtcolorbox{planned}[1][]{colback=black!4,colframe=black!25,boxrule=0.4pt,arc=1pt,left=6pt,right=6pt,top=4pt,
+  bottom=4pt,fontupper=\small,title={\small\textbf{Planned content}~#1},coltitle=black,colbacktitle=black!10}
+\newtcolorbox{assumption}{colback=black!3,colframe=black!35,boxrule=0.4pt,arc=1pt,left=6pt,right=6pt,top=3pt,
+  bottom=3pt,fontupper=\small}
+
+\title{\textbf{Persistence of Intent in Long-Horizon Agents}}
+\author{Hoang-Anh Vo \qquad Sainath Vavilapalli \qquad Yajat Malhotra\\[2pt]
+  {\normalsize University of California, Los Angeles}\\
+  {\normalsize CS 269 Seminar 3, Fall 2026}}
+\date{}
+
+\begin{document}
+\maketitle
+\vspace{-1.5em}
+
+\input{sections/00_abstract}
+\input{sections/01_introduction}
+\input{sections/03_setup}
+\input{sections/04_where_and_fade}
+\input{sections/05_precedent}
+\input{sections/06_control}
+\input{sections/06b_gravitational}
+\input{sections/07_discussion}
+\input{sections/08_conclusion}
+\input{sections/09_contributions}
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\clearpage
+\appendix
+\input{sections/A_appendix}
+
+\end{document}

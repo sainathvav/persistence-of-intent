@@ -1,0 +1,96 @@
+\section{Controls: Open loop and Closed loop}
+\label{sec:control}
+
+\subsection{Four kinds of control}
+
+Following the course's distinction between open-loop and closed-loop control, we compare four families. The first
+three need a checker for every rule, and the fourth is ongoing work.
+\begin{itemize}[leftmargin=1.2em]
+  \item \textbf{Open loop}, which never looks at a reply. \emph{Restating} repeats the rules in every message. The
+  \emph{top-up} adds the rules' trace in the fading memory, scaled by $\gamma$, back into the recurrent state before
+  every reply, following the course's advice to re-inject constraints that must persist.
+  \item \textbf{Closed loop at the start.} Only the first reply is checked and fixed, either by search with
+  hand-written rule fixers or by letting the stronger Qwen3.5-4B write it.
+  \item \textbf{Closed loop at every turn.} \emph{Checking every reply} keeps the best of four drafts.
+  \emph{Defending} draws one reply and redraws, up to four times, only if it fails its tests or drops a rule the chat
+  holds, meaning a rule that the last reply where it applied met. A stricter variant defends every rule.
+  \item \textbf{Closed loop inside the model.} Gravitational Intent steers the activations and folds the context when
+  it detects drift (\cref{sec:gravitational}).
+\end{itemize}
+
+\subsection{Open loop: restate or top up}
+\label{sec:control-open}
+
+On the 12 chats of \cref{sec:fade}, restating the rules raises compliance by 5 points and lowers the unit-test pass
+rate by 21, because replies get longer and 12\% hit the token limit. The top-up at $\gamma = 1$ gives 9 points and
+costs 26 points of tests, and larger doses lower compliance too (\cref{app:results}). The top-up is selective, as
+\cref{sec:where} predicts. French comments, the rule with the largest fading-memory share, rise from 0.16 to 0.93 and
+stay on (\cref{fig:french}), while rules with exact text do not move. A rule's own trace pushes the model toward the
+rule only when the rule needs no exact text (\cref{app:push}). Most of the test cost comes from a few chats pushed at
+the first reply into a failure habit, such as empty stub functions, which the chat then copies. The course notes
+predict this cost, since an open-loop prompt can speed up an output but cannot tell when it is wrong.
+
+\begin{figure}[t]
+  \centering
+  \begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/fig_french.pdf}
+    \caption{A fading-memory rule. The top-up turns it on.}
+    \label{fig:french}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/fig_carry.pdf}
+    \caption{What a corrected first reply carries over.}
+    \label{fig:carry}
+  \end{subfigure}
+  \caption{\textbf{Two ways to install a rule.} (a) Draws with comments in French in the five chats with that rule,
+  under no control, the best of four at turn 1 only, and the top-up of the fading rules. (b) Change in the model's own
+  compliance at turns 2 to 10 after one corrected first reply, against no control. Rules with a visible template
+  (green) carry over, while per-task decisions (grey) and correctness (hatched) do not.}
+  \label{fig:install}
+\end{figure}
+
+\subsection{Check every reply}
+
+Keeping the best of four drafts at every turn raises the compliance of kept replies by 28 points, and the model's own compliance in turns 9 to 16 by 22 points, because a cleaner history improves later drafts.
+Unit tests do not change, and the model generates 656 tokens per turn instead of 136. The same check at the first turn
+only gives 8 points, which fade.
+
+\subsection{Fix the first reply}
+
+We compared nine policies on 12 fresh chats of 10 turns with core and held-out rules (\cref{fig:frontier}, with all
+numbers in \cref{tab:policies}). Fixing only the first reply, by search with rule fixers, raises compliance from 0.38
+to 0.68 in all 12 chats ($p = 0.0005$) at 1.21 times the compute of no control. Checking every reply reaches only 0.58
+at 1.47 times. Fixing the first four replies gives 0.80 at similar compute (better in 10 chats, worse in 2,
+$p = 0.04$). Without fixers, a first reply written by Qwen3.5-4B gives 23 points (10 of 12 chats) at 1.25 times the
+compute, about three quarters of the gain.
+
+What carries over is a visible template (\cref{fig:carry}). Type annotations, the project tag, a reply counter and a
+final comment carry over strongly (up to $+0.98$), while rules that need a decision for each task, such as line length
+or handling empty input, change by $-0.15$ to $+0.15$. A per-rule model in which a met rule is followed by 83\% of the
+next turn's draws and a missed one by 10\% predicts the 4B start's result (0.61 predicted, 0.60 measured). A start buys
+rules and not correctness: after the first turn, unit tests pass at the rate of no control.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.92\textwidth]{figures/fig_frontier.pdf}
+  \caption{\textbf{Cost and quality of nine policies} on 12 fresh chats of 10 turns. Compute is FLOPs per turn
+  relative to no control. Hollow markers use hand-written rule fixers. \Cref{tab:policies} lists all values.}
+  \label{fig:frontier}
+\end{figure}
+
+\subsection{Defend what you hold}
+
+The best policy without fixers is a 4B start followed by defending. Its kept replies pass their tests 91\% of the
+time, against 82\% for checking every reply at nearly the same compute (1.49 and 1.47 times no control). It is better
+in 8 chats and worse in none ($p = 0.008$), and it meets all five rules in 20\% of replies against 5\%. Defending
+mainly protects the tests. In about 30\% of turns no draw passes the tests while keeping every held rule, so the chat
+still loses about 0.3 held rules per turn.
+
+\subsection{Cost against quality}
+
+To spend the least, fix only the first reply, with rule fixers where they exist and a stronger model's draft
+otherwise. To keep both the rules and correct code, start well and then defend what the chat holds. Checking every
+reply without fixing the start buys less per unit of compute. This matches \cref{sec:chain}: because replies depend on
+each other, control is cheapest where the chat enters a good state.

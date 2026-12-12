@@ -1,0 +1,22 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+We asked where standing rules live in a hybrid model, whether they fade over a session, and which control keeps them
+in force at the least compute. Where a rule lives depends on its content: rules without exact text are carried mostly
+by the fading memory, and rules with verbatim text or an input trigger mostly by attention. Neither memory explains
+what the model does over a chat, however. The rule's own effect falls to 1\% within sixteen replies while compliance
+stays near its starting level, and the previous reply moves compliance by 55 points against at most 23 for the rule's
+line, in hybrid and attention-only models alike.
+
+Persistence of intent is therefore a question of which history the model writes for itself, and because replies
+depend on each other, control is cheapest early in the chat. Restating the rules or re-injecting them into the fading
+memory helps little and lowers correctness. Correcting only the first reply raises compliance by 30 points at 1.21
+times the compute of no control, and a stronger model's start followed by defending what the chat holds passes 91\%
+of unit tests against 82\% for checking every reply, at nearly the same compute. A start buys the rules it meets,
+not correctness, so per-task rules and unit tests still need checking at every turn.
+
+These results assume a cheap checker for every rule, rules that stay fixed and simple coding tasks, with one main
+model family and 12 chats per experiment. Gravitational Intent targets the setting without checkers by steering
+inside the model and folding drifted history out of the context. On a portfolio agent most of its gain so far comes
+from folding, which again points to the history as the lever. Testing it on the coding chats of this report, and
+feeding checker failures back instead of redrawing blindly, are our next steps.

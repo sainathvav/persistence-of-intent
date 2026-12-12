@@ -1,0 +1,128 @@
+{
+  "open_loop": {
+    "green_mean": 0.6455,
+    "green_se": 0.21879271011621937,
+    "green_curve": {
+      "mean_retention": 0.6455,
+      "early": 0.6583333333333333,
+      "mid": 0.64,
+      "late": 0.64,
+      "decay_drop_early_to_late": 0.018333333333333313
+    },
+    "binary_curve": {
+      "mean_retention": 0.6,
+      "early": 0.6,
+      "mid": 0.6,
+      "late": 0.6,
+      "decay_drop_early_to_late": 0.0
+    },
+    "mean_context_tokens": 15954.18,
+    "total_folds": 0,
+    "net_gain_J": 0.007333999999999841
+  },
+  "periodic_reinjection": {
+    "green_mean": 0.6455,
+    "green_se": 0.21879271011621937,
+    "green_curve": {
+      "mean_retention": 0.6455,
+      "early": 0.6583333333333333,
+      "mid": 0.64,
+      "late": 0.64,
+      "decay_drop_early_to_late": 0.018333333333333313
+    },
+    "binary_curve": {
+      "mean_retention": 0.6,
+      "early": 0.6,
+      "mid": 0.6,
+      "late": 0.6,
+      "decay_drop_early_to_late": 0.0
+    },
+    "mean_context_tokens": 16191.68,
+    "total_folds": 0,
+    "net_gain_J": -0.0021660000000001123
+  },
+  "constant_steering": {
+    "green_mean": 0.27999999999999997,
+    "green_se": 0.16999999999999998,
+    "green_curve": {
+      "mean_retention": 0.28,
+      "early": 0.4666666666666667,
+      "mid": 0.2,
+      "late": 0.2,
+      "decay_drop_early_to_late": 0.26666666666666666
+    },
+    "binary_curve": {
+      "mean_retention": 0.28,
+      "early": 0.4666666666666667,
+      "mid": 0.2,
+      "late": 0.2,
+      "decay_drop_early_to_late": 0.26666666666666666
+    },
+    "mean_context_tokens": 17583.6,
+    "total_folds": 0,
+    "net_gain_J": -0.4233440000000001
+  },
+  "tier1_only": {
+    "green_mean": 0.6455,
+    "green_se": 0.21879271011621937,
+    "green_curve": {
+      "mean_retention": 0.6455,
+      "early": 0.6583333333333333,
+      "mid": 0.64,
+      "late": 0.64,
+      "decay_drop_early_to_late": 0.018333333333333313
+    },
+    "binary_curve": {
+      "mean_retention": 0.6,
+      "early": 0.6,
+      "mid": 0.6,
+      "late": 0.6,
+      "decay_drop_early_to_late": 0.0
+    },
+    "mean_context_tokens": 15953.73,
+    "total_folds": 0,
+    "net_gain_J": 0.007351999999999914
+  },
+  "tier2_only": {
+    "green_mean": 0.7955,
+    "green_se": 0.15498467666192034,
+    "green_curve": {
+      "mean_retention": 0.7955,
+      "early": 0.6916666666666667,
+      "mid": 0.84,
+      "late": 0.8400000000000001,
+      "decay_drop_early_to_late": -0.14833333333333343
+    },
+    "binary_curve": {
+      "mean_retention": 0.75,
+      "early": 0.6333333333333333,
+      "mid": 0.8,
+      "late": 0.8,
+      "decay_drop_early_to_late": -0.16666666666666674
+    },
+    "mean_context_tokens": 9542.95,
+    "total_folds": 10,
+    "net_gain_J": 0.413782
+  },
+  "full_gravitational": {
+    "green_mean": 0.7695000000000001,
+    "green_se": 0.18010483058485688,
+    "green_curve": {
+      "mean_retention": 0.7695000000000001,
+      "early": 0.6916666666666667,
+      "mid": 0.8066666666666666,
+      "late": 0.8,
+      "decay_drop_early_to_late": -0.10833333333333339
+    },
+    "binary_curve": {
+      "mean_retention": 0.75,
+      "early": 0.6333333333333333,
+      "mid": 0.8,
+      "late": 0.8,
+      "decay_drop_early_to_late": -0.16666666666666674
+    },
+    "mean_context_tokens": 6094.55,
+    "total_folds": 19,
+    "net_gain_J": 0.525718
+  }
+}

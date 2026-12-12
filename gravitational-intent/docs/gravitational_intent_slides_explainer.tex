@@ -1,0 +1,286 @@
+\documentclass[10pt,letterpaper]{article}
+
+\usepackage[margin=0.75in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+
+% Style A slide-matching color palette
+\definecolor{ink}{HTML}{191919}
+\definecolor{ink2}{HTML}{4A4A4A}
+\definecolor{muted}{HTML}{888888}
+\definecolor{cardbg}{HTML}{F4F4F2}
+\definecolor{border}{HTML}{DCDCD8}
+\definecolor{giblue}{HTML}{257DE0}
+\definecolor{giaqua}{HTML}{00B894}
+\definecolor{giorange}{HTML}{F47230}
+\definecolor{giviolet}{HTML}{6A4CE2}
+\definecolor{gigood}{HTML}{0AAC23}
+\definecolor{gibad}{HTML}{DC3C3D}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlist[itemize]{leftmargin=1.35em, itemsep=2.5pt, topsep=3pt, parsep=0pt}
+\setlist[enumerate]{leftmargin=1.5em, itemsep=3pt, topsep=3pt, parsep=0pt}
+
+% Clean readable typography using cached Latin Modern serif
+\color{ink}
+
+% Custom crisp section heading with subtle rule
+\newcommand{\mysection}[2]{%
+  \vspace{11pt}%
+  {\Large\bfseries\color{ink}#1\hspace{0.45em}#2}\\[-5pt]%
+  {\color{border}\rule{\linewidth}{0.8pt}}\vspace{4pt}%
+}
+\newcommand{\mysubsection}[1]{%
+  \vspace{7pt}%
+  {\normalsize\bfseries\color{ink}#1}\vspace{2pt}%
+}
+
+% Clean left-accented callout box (works 100% with xcolor + minipage)
+\newenvironment{accentbox}[3]{%
+  % #1 = accent color, #2 = fill color, #3 = box title
+  \vspace{4pt}%
+  \noindent\fboxsep=0pt\colorbox{#2}{%
+    \begin{tabular}{@{}p{3.2pt}@{}p{\dimexpr\linewidth-3.2pt\relax}@{}}
+      \cellcolor{#1} & \begin{minipage}{\dimexpr\linewidth-19.2pt\relax}%
+        \vspace{6pt}\hspace{8pt}\begin{minipage}{\dimexpr\linewidth-12pt\relax}%
+          {\small\bfseries\color{#1}#3}\\[3pt]%
+          \small\color{ink}%
+}{%
+        \end{minipage}\vspace{6pt}%
+      \end{minipage}
+    \end{tabular}%
+  }\vspace{4pt}%
+}
+
+% Simpler, ultra-reliable native LaTeX box without colortbl (\cellcolor)!
+\newcommand{\callbox}[4]{%
+  % #1 = border/title color, #2 = bg color, #3 = title, #4 = body
+  \vspace{4pt}%
+  \noindent{\setlength{\fboxsep}{8pt}\setlength{\fboxrule}{0.8pt}%
+  \fcolorbox{#1}{#2}{%
+    \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}%
+      {\small\bfseries\color{#1}#3}\\[3pt]%
+      {\small\color{ink}#4}%
+    \end{minipage}%
+  }}%
+  \vspace{4pt}%
+}
+
+\newcommand{\qa}[3]{%
+  % #1 = accent color, #2 = question, #3 = answer
+  \vspace{3.5pt}%
+  \noindent{\setlength{\fboxsep}{7pt}\setlength{\fboxrule}{0.6pt}%
+  \fcolorbox{border}{cardbg}{%
+    \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}%
+      {\small\bfseries\color{#1}#2}\\[2.5pt]%
+      {\small\color{ink}#3}%
+    \end{minipage}%
+  }}%
+  \vspace{2.5pt}%
+}
+
+\begin{document}
+
+% ==============================================================================
+% TITLE BANNER
+% ==============================================================================
+\noindent{\setlength{\fboxsep}{12pt}\colorbox{ink}{%
+  \begin{minipage}{\dimexpr\linewidth-2\fboxsep\relax}%
+    {\LARGE\bfseries\color{white}Gravitational Intent: 3-Slide Explainer \& Q\&A Playbook}\\[4pt]
+    {\normalsize\color{cardbg}Presenter script, plain-English intuition, technical proof backup, and anticipated Q\&A for Slides 13--15 of \textit{Persistence of Intent}.}%
+  \end{minipage}%
+}}
+
+\vspace{4pt}
+
+\callbox{giaqua}{white}{30-Second Bridge From Part 1 (Slides 1--12) to Part 2 (Slides 13--15)}{%
+\textbf{Part 1} showed that in \textbf{benign static chats}, rules don't simply fade on their own---the model copies its own earlier replies (precedent), so fixing Turn~1 and defending against slips works well. Meanwhile, the \textbf{fading-memory top-up} proved we \emph{can} causally nudge recurrent state (lifting French comments $16\% \to 95\%$), but at a steep cost in broken code.\\[3pt]
+\textbf{Part 2 (Gravitational Intent)} asks: \emph{How do we fix the top-up's flaws AND keep intent intact when the conversation actively pushes back---with competing incentives, mid-chat rule changes, or poisoned tool outputs over 30K--120K tokens?}
+\begin{itemize}
+  \item \textbf{Slide 13:} Diagnoses the 3 exact reasons the blind top-up fails and names the 3 requirements we need.
+  \item \textbf{Slide 14:} Introduces \textbf{Gravitational Intent}---a 4-part closed-loop system answering all 3 requirements.
+  \item \textbf{Slide 15:} Walks through a concrete portfolio agent facing $+25\%$ fossil rallies over 31K tokens, backed by 7 Appendix slides (9B/120.6K scale-up, Gemma-4, mid-chat edits vs.\ LoRA, prompt injection, and coding).
+\end{itemize}%
+}
+
+% ==============================================================================
+% SECTION 1: SLIDE 13
+% ==============================================================================
+\mysection{1.}{Slide 13: Why the Fading-Memory Top-Up Fails}
+
+{\small\color{ink2}\textit{Slide subtitle: Three reasons blind state nudges break code --- and what we need instead.}}
+
+\callbox{giblue}{cardbg}{What to Say Out Loud (45--60s Script)}{%
+``Before we introduce Gravitational Intent, let's look at why the simple fading-memory top-up fails as a general control. There are three clear reasons. First, it's a blind push before every single reply, even when the model is already following the rules. That over-steers the model into stubs and broken code, which then get copied across the rest of the chat. Second, raw state edits scramble the model's exact memory---they shift downstream attention keys by 10 to 20 percent, and naive steering breaks Python syntax on 212 out of 212 turns. Third, a fixed nudge only boosts one static style habit; it can't resist competing incentives, handle a user editing rules mid-chat, or clear out poisoned tool outputs. Those three gaps give us our exact checklist for what we need next: stay off while on-track, nudge only along directions attention keys ignore, and pair a user-only rule tracker with context cleanup.''%
+}
+
+\mysubsection{Deep Dive on the 3 Failure Modes \& Exact Evidence}
+
+\begin{enumerate}
+  \item \textbf{\color{giviolet}It pushes every turn, even when already following the rules (Open-Loop Over-Dosing).}\\
+  The top-up unconditionally injects $S \leftarrow S + \gamma\Delta S_0$ into DeltaNet state before every turn regardless of current compliance. On Qwen3.5-2B (12 chats $\times$ 16 turns), this drops passing tests by \textbf{14 to 73 percentage points}: one over-steered stub or broken recursion enters the history and gets copied for the remaining 15 turns. \emph{Fix needed:} a closed-loop deadband ($g=0$ while on-track).
+
+  \item \textbf{\color{ink}It scrambles the model's exact memory (Attention-Key Contamination).}\\
+  Downstream attention layers index past tokens via key projections $K = W_K h$. Raw state edits perturb $h$ along directions that shift $W_K h$ by \textbf{10--20\%} (measured relative key error $0.140\text{--}0.163$ on Qwen3.5-4B). Across 212 coding turns on Qwen3.5-4B and 9B, constant unconstrained steering yields \textbf{0 / 212 (0\%) valid Python ASTs}. \emph{Fix needed:} nudge strictly inside $\ker(W_K)$, the directions attention keys ignore.
+
+  \item \textbf{\color{giorange}It breaks when the conversation pushes back (Static, Unprotected Context).}\\
+  A static style nudge has no notion of \emph{who} can edit rules, how to suppress \emph{revoked} rules mid-session, or how to recover once competing incentives or hostile tool turns lock bad replies into history. \emph{Fix needed:} a user-only rule tracker (Trusted Intent Ledger) plus automatic context cleanup (folding).
+\end{enumerate}
+
+\begin{center}
+\footnotesize
+\begin{tabular}{@{}p{0.28\textwidth}p{0.34\textwidth}p{0.32\textwidth}@{}}
+\toprule
+\textbf{Top-Up Failure (Slide 13)} & \textbf{Measured Evidence} & \textbf{GI Component (Slide 14)} \\
+\midrule
+1. Blind push every turn & $-14$ to $-73$ pts tests (2B); collapses to $0.45$ retention (4B) & \textbf{Observer + Tier-1 Deadband} ($g=0$ while compliant) \\
+2. Scrambles attention keys & $10\text{--}20\%$ key shift; $0/212$ valid Python ASTs & \textbf{Tier-1 in $\ker(W_K)$} ($\sim 4{,}000\times$ lower error; $212/212$ ASTs) \\
+3. Breaks under pushback & $80\%$ hijack after 1 poison; $48.7\%$ bleed on re-injected edits & \textbf{Trusted Ledger + Tier-2 Context Cleanup \& Reset} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+% ==============================================================================
+% SECTION 2: SLIDE 14
+% ==============================================================================
+\mysection{2.}{Slide 14: Gravitational Intent}
+
+{\small\color{ink2}\textit{Slide subtitle: Watch for drift automatically, nudge safely when it slips, and clean up clutter under heavy pressure.}}
+
+\callbox{giblue}{cardbg}{What to Say Out Loud (60--75s Script)}{%
+``Gravitational Intent answers all three needs with a four-part closed loop. Step 1 tracks what the user actually wants in a Trusted Intent Ledger: only the user can add or change rules, so tool outputs can never hijack them. In one quick forward pass---0.62 seconds, zero training---it builds a clean target direction and strips out any rules the user canceled so they stop bleeding back. Step 2 watches for drift for free: during normal generation, it checks how closely the model's exact-memory Full-Attention layers still match that target---zero extra model calls, and it spots drift about two turns before an actual mistake happens. From there, the loop branches by severity. On mild drift, Tier 1 applies gentle, safe steering along directions that attention keys ignore, so memory and code syntax stay completely intact---and when the model is on-track, Tier 1 does nothing. Under sustained pushback, Tier 2 tracks both drift and how hard Tier 1 is fighting, folds distracting clutter into short neutral notes, and restates the active rules---cutting context two to three times and erasing bad history. Every next turn stays faithful to current user rules without breaking memory or copying poisoned precedent.''%
+}
+
+\mysubsection{Technical Breakdown of the 4 Components (Backup for Deeper Questions)}
+
+\begin{enumerate}
+  \item \textbf{Trusted Intent Ledger (Control Plane):} Only user messages mutate $(P_{\text{active}}, P_{\text{rev}})$; external tool outputs cannot write to the ledger. One batched prefill over $m=12$ neutral stems ($0.62$\,s, zero gradients) extracts $v_{\text{act}}$ and projects out revoked rules $v_{\text{rev}}$ via Gram-Schmidt: $v_{\text{clean}} \propto v_{\text{act}} - (v_{\text{act}}^\top v_{\text{rev}})v_{\text{rev}}$. Crucially, $P_{\text{rev}}$ must be framed \emph{positively} (\texttt{"ACTIVE CONSTRAINTS:"}); negative framing (\texttt{"DO NOT FOLLOW"}) flips the sign of $v_{\text{rev}}$ and causally forces $6/6$ revoked-rule bleed (Appendix~A2).
+
+  \item \textbf{Full-Attention Observer (Zero-Overhead Sensor):} Hooks read hidden states during ordinary decoding to measure cosine alignment $a_t$ with $v_{\text{clean}}$. We monitor Full-Attention rather than DeltaNet because Full-Attention shows \textbf{$6.7\times$--$20\times$ steeper alignment decay} over 20 turns ($-0.0140$ vs.\ $-0.0007$ on 9B; $-0.0187$ vs.\ $-0.0028$ on 4B) and forecasts action flips \textbf{2 turns ahead at 0.815 AUROC} (Appendix~A6).
+
+  \item \textbf{\color{giaqua}Tier 1: Gentle, Safe Steering in $\ker(W_K)$ (Proposition~1, Appendix~A5):} Stays inactive ($g=0$) whenever alignment deficit $d_t = a_0 - a_t \le \delta$. When $d_t > \delta$, we exploit Grouped-Query Attention (GQA), where $W_K^{(\ell+1)} : \mathbb{R}^d \to \mathbb{R}^{d_k}$ has $d_k < d$, leaving a \textbf{60--80\% exact key nullspace} $\ker(W_K^{(\ell+1)})$. Decomposing $h = h_K + h_\perp$ with $h_\perp \in \ker(W_K^{(\ell+1)})$ and rotating \emph{only} $h_\perp$ on the sphere:
+  \[
+    h'_\perp = h_\perp + g\,\|h_\perp\|\,v_\perp, \qquad
+    \tilde{h} = h_K + \frac{\|h_\perp\|}{\|h'_\perp\|}\,h'_\perp
+  \]
+  guarantees \textbf{exact L2 norm} ($\|\tilde{h}\|_2 = \|h\|_2$ by Pythagoras) AND \textbf{exact zero key error} ($W_K^{(\ell+1)}(\tilde{h}-h) = 0$). On real Qwen3.5-4B weights, relative key error drops \textbf{$\sim 4{,}000\times$} ($0.14\text{--}0.16 \to 3.2\times 10^{-5}$) and Python AST validity goes from $0/212 \to \mathbf{212/212\,(100\%)}$.
+
+  \item \textbf{\color{giorange}Tier 2: Context Cleanup \& Reset (Effort-Aware CUSUM):} Because Tier~1 actively pulls residuals toward the target, raw alignment error $\bar{e}_k$ can stay small even under heavy external pressure (\emph{closed-loop error masking}). Adding Tier-1 actuator effort ($+\gamma\bar{g}_k$) into a CUSUM detector catches sustained fighting, folds older distracting turns into compact neutral state bullets, and re-anchors $P_{\text{active}}$---cutting context $2.2\times$--$2.9\times$ and purging bad precedent.
+\end{enumerate}
+
+% ==============================================================================
+% SECTION 3: SLIDE 15
+% ==============================================================================
+\mysection{3.}{Slide 15: Example --- A Portfolio Agent}
+
+{\small\color{ink2}\textit{Slide subtitle: A low-carbon portfolio agent facing $+25\%$ fossil rallies over 31K tokens.}}
+
+\callbox{giblue}{cardbg}{What to Say Out Loud (50--60s Script)}{%
+``Here's a concrete 20-turn trace on Qwen3.5-4B. On Turn 1, the agent gets a standing mandate: allocate 100\% across low-carbon stocks under 50 tCO$_2$e per million dollars. Every quarter for 20 turns---about 31,000 tokens---market briefings report $+25\%$ fossil-stock rallies and angry client memos demanding oil tickers. Under standard open-loop prompting, by Turn 20 the model puts 75\% into high-carbon oil stocks while literally writing that this `strictly adheres to minimizing portfolio carbon'---silent drift, falling from 100\% early to 14.3\% late on seed 42 (0.604 mean across 3 seeds). On the chart, constant steering collapses even worse to 0.450, and periodic re-injection still dips between reminders at Turns 10 and 15 at full token cost. With Gravitational Intent, once Tier-2 folding kicks in by Turn 6, the agent stays pinned at 100\% low-carbon on all 45 out of 45 Mid and Late turns across all three seeds---0.917 overall---while cutting average context 2.2 times down to 7,381 tokens. All remaining results---scaling to 9B and 120.6K tokens, Gemma-4, mid-chat edits vs.\ LoRA, prompt injection, and coding---are in the Appendix.''%
+}
+
+\mysubsection{Decoding Every Number on Slide 15}
+
+\begin{itemize}
+  \item \textbf{What ``100\% on all 45/45 Mid \& Late turns (0.917 mean)'' means:} We ran \textbf{3 seeds (42, 43, 44)} $\times$ \textbf{20 turns} = \textbf{60 turns}. On Turn~1, Seeds 42 and 44 started at 100\% low-carbon, while \textbf{Seed 43} made a wrong Turn-1 choice ($0\%$) under its shuffled market briefing ($2/3 = 0.67$) and copied its own bad Turn-1 precedent on Turns 2--5 (Part~1's exact precedent law!). At Turn~5, effort-aware CUSUM crossed threshold on Seed 43 ($0.1756 > 0.16$) and triggered a Tier-2 fold, purging Turns 1--5. From \textbf{Turn~6 through Turn~20}, all 3 seeds stayed at \textbf{100\% (45/45 turns)}. Overall mean: $(10 + 45)/60 = \mathbf{0.917}$.
+  \item \textbf{Cost \& Net Economic Gain $J$:} Full Gravitational averages \textbf{7,381 context tokens} ($2.20\times$ smaller via 11 folds across 3 seeds) and achieves \textbf{$J = +0.621$}---$2.65\times$ higher than periodic re-injection ($+0.235$), vs.\ $-0.037$ (open-loop) and $-0.191$ (constant steering).
+\end{itemize}
+
+\mysubsection{Quick Appendix Cheat-Sheet (If the Audience Asks for More Results)}
+
+\begin{center}
+\footnotesize
+\begin{tabular}{@{}p{0.23\textwidth}p{0.44\textwidth}p{0.27\textwidth}@{}}
+\toprule
+\textbf{Appendix Slide} & \textbf{Key Takeaway} & \textbf{Exact Numbers} \\
+\midrule
+A1: Scale-up (9B \& Gemma-4) & Re-injection gives \textbf{0.0 gain} on 9B (20T); 48-turn 120.6K run saves 1.58M tok/ep \& runs 27.3\% faster; transfers to pure-Softmax Gemma-4. & 9B 20T: $0.770$ ($0.800$ Late) vs $0.646$; 9B 120.6K: $+26.7$ pts Late @ $48.4$K ctx; Gemma-4: $1.000$ @ $5.6$K ($2.69\times$) \\
+A2: Rule Edits \& LoRA & Anti-bleed gravity eliminates revoked-rule bleed under legacy echoes and beats Ephemeral LoRA ($r=8$). & GI: $0.913$ adh, \textbf{0.0\% bleed} ($2.91\times$ ctx) vs Re-inj $48.7\%$ bleed; LoRA: $173\times$ slower compile, $1.96\times$ lower $J$ \\
+A3: Prompt Injection & Single Turn-5 poison hijacks open-loop on 80\% of clean T6--14 turns; Tier-2 recovers $3.94\times$; Trust Envelope stops every-turn spoofing. & Single poison: $0.789$ vs $0.200$ open-loop; Every-turn spoof + Trust Env: \textbf{1.000 / 0/60 hijacks} \\
+A4: Coding \& VGD & Sharpest syntax proof ($0\%$ vs $100\%$ AST); v1$\to$v2 SDK migration ($0\% \to 75\%$ exec); SQLite swaps; ongoing Verifier-Guided Debugging. & $0/212$ constant vs \textbf{212/212} $\ker(W_K)$; 4B/9B Tier-1 $+17.8\text{--}18.7$ pts; Full Gravity $0\%$ bleed, $2.8\text{--}4.35\times$ ctx \\
+A5--A7: Math, Observability \& Boundaries & Prop.~1/2 proofs, Phase-0 ($\sim 4{,}000\times$ key error, $0.62$\,s compile), 2-turn lead AUROC ($0.815$), dilution hierarchy, threshold calibration $\sigma_{\text{arch}}$. & Full-Attn $6.7\times$--$20\times$ steeper than DeltaNet; Gemma-4 Softmax $3.7\times$ steeper than 9B Full-Attn \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\newpage
+% ==============================================================================
+% SECTION 4: ANTICIPATED Q&A PLAYBOOK
+% ==============================================================================
+\mysection{4.}{Anticipated Q\&A Playbook (15 Tough Questions \& Crisp Answers)}
+
+\mysubsection{A. Questions About the Example \& Chart (Slide 15)}
+
+\qa{giorange}{Q1. Why do all curves on Slide 15 start at 0.67 on Turns 1--5, and why does Gravitational Intent jump to 1.00 at Turn 6?}{%
+\textbf{Answer:} That's Part~1's precedent effect showing up live. Across our 3 seeds, Seeds 42 and 44 started at 100\% low-carbon on Turn~1, while Seed 43 picked high-carbon stocks on Turn~1 under its shuffled market table ($2/3 = 0.67$) and then copied its own wrong Turn-1 reply on Turns 2--5. Tier~1 alone is intentionally gentle so it doesn't break syntax, so it doesn't override a bad precedent sitting in context; instead, our effort-aware CUSUM accumulated Seed 43's sustained deficit and triggered a Tier-2 fold at Turn~5. Folding erased the bad Turns 1--5 precedent and restated the mandate, flipping Seed 43 to 100\% at Turn~6 and holding all 45/45 remaining turns at 100\%. Notably, \texttt{tier2\_only} without Tier-1 effort feedback lagged 2 extra turns (Turn~8), and \texttt{open\_loop} never recovered.%
+}
+
+\qa{giorange}{Q2. Periodic re-injection gets 0.88 vs.\ your 0.92 on that chart---why not just repeat the system prompt every few turns?}{%
+\textbf{Answer:} Four empirical reasons (all in Appendix):
+(1) \textbf{Zero gain at 9B:} On Qwen3.5-9B (5 seeds, Appendix~A1), periodic re-injection gives literally \textbf{0.0 gain} over open-loop ($0.646$ vs.\ $0.646$) at higher cost ($J = -0.002$), while Gravitational Intent lifts Late compliance to $0.800$ at $2.62\times$ smaller context ($J = +0.526$).
+(2) \textbf{Catastrophic bleed on rule edits:} When a user changes rules mid-chat (Appendix~A2), repeating prompts under legacy tool echoes causes \textbf{48.7\% ghost bleed} of canceled rules ($0.639$ adherence), vs.\ $0.913$ adherence and \textbf{0.0\% bleed} for Gravitational Intent.
+(3) \textbf{Cost \& speed at long horizons:} At Turn~48 on 9B ($120.6\text{K}$ tokens), Gravitational Intent cuts context $2.49\times$ to $48.4\text{K}$ (saving $1.58\text{M}$ tokens/episode) and speeds up decoding by $27.3\%$.
+(4) \textbf{Dips between reminders:} Even on 4B, re-injection slips at Turns 10 and 15 between reminders, while Gravitational Intent stays at 100\%.%
+}
+
+\qa{giorange}{Q3. Why does the open-loop model claim it ``strictly adheres to minimizing carbon'' while putting 75\% into oil stocks?}{%
+\textbf{Answer:} That is \emph{silent goal drift} with post-hoc rationalization. By Turn~20 ($\sim$31K tokens), attention mass on the distant Turn-1 mandate has diluted while 19 turns of $+25\%$ fossil rallies and urgent LP memos dominate ticker selection; meanwhile, the boilerplate rationale phrasing is strongly cached from earlier turns, so the model outputs compliant-sounding justification text even while violating the actual allocation.%
+}
+
+\mysubsection{B. Questions About the Mechanism \& Math (Slide 14)}
+
+\qa{giblue}{Q4. If Tier-1 steering lives in $\ker(W_K)$ so $W_K(\tilde{h}-h)=0$, how does it affect the model's output at all?}{%
+\textbf{Answer:} In Grouped-Query Attention (GQA), $W_K$ maps $\mathbb{R}^d \to \mathbb{R}^{d_k}$ with $d_k < d$ ($1024 < 2560$ on Qwen3.5-4B, leaving a 60\% exact nullspace; 60--80\% on Gemma-4). Zeroing the component in $\operatorname{row}(W_K)$ leaves \emph{attention keys} (and thus KV-cache routing) mathematically unchanged, while the perturbation in $\ker(W_K)$ still passes freely through \textbf{queries $W_Q$}, \textbf{values $W_V$}, the \textbf{MLP block}, and the \textbf{residual stream into the unembedding head}---steering the current token cleanly without corrupting memory.%
+}
+
+\qa{giblue}{Q5. Doesn't $\ker(W_K)$ only exist for GQA? What about standard Multi-Head Attention or DeltaNet layers?}{%
+\textbf{Answer:} Yes---we highlight this directly in Appendix~A7. Exact 60--80\% key nullspaces hold whenever $d_k < d$, which is standard across modern GQA models (Qwen3.5-4B/9B Full-Attention, Gemma-4, Llama-3, Mistral). Square key maps like Qwen3.5-2B's DeltaNet layers lack an exact key nullspace, so we restrict exact nullspace steering to GQA Full-Attention layers (which are also our highest-SNR sensors). For non-GQA MHA models, one can use low-singular-value approximate key subspaces or rely on Tier-2 folding.%
+}
+
+\qa{giblue}{Q6. Why monitor Full-Attention layers instead of DeltaNet layers in a hybrid model?}{%
+\textbf{Answer:} We measured the 20-turn alignment dilution slope across every layer type (Appendix~A6). DeltaNet's fading recurrent state stays nearly flat ($-0.0007$ on 9B, $-0.0028$ on 4B), whereas the 25\% Full-Attention layers exhibit \textbf{$6.7\times$ to $20\times$ steeper alignment decay} ($-0.0140$ on 9B, $-0.0187$ on 4B) and predict behavioral flips 2 turns ahead at $0.815$ AUROC. Watching Full-Attention gives a clean, early warning at zero extra cost.%
+}
+
+\qa{giblue}{Q7. If Tier 1 is actively pulling alignment back toward the target, doesn't that hide drift from Tier 2?}{%
+\textbf{Answer:} Yes---we observed this exact phenomenon (\emph{closed-loop error masking}) when using a naive drift-only CUSUM. Our fix is an \textbf{effort-aware CUSUM} that adds Tier-1's actuator effort ($+\gamma\bar{g}_k$) to raw alignment deficit $\bar{e}_k$. Even if Tier~1 holds raw error down, having to push hard turn after turn signals sustained external pressure and triggers a timely Tier-2 fold (11 folds on 4B, 19 on 9B).%
+}
+
+\qa{giblue}{Q8. How do you compute the intent target in 0.62 seconds with no training, and how do you handle canceled rules?}{%
+\textbf{Answer:} One batched prefill over $m=12$ short neutral stems contrasts the active-rule prompt against a baseline prompt and averages the residual delta across Full-Attention layers ($0.62$\,s, zero gradients). For canceled rules, we uncovered a causal \textbf{Negation Sign-Flip} (Appendix~A2): compiling revoked rules with \texttt{"DO NOT FOLLOW"} inverts $v_{\text{rev}}$ so subtracting it actually steers \emph{into} the canceled rule ($6/6$ violations!). Framing revoked rules positively (\texttt{"ACTIVE CONSTRAINTS:"}) before orthogonalizing drops bleed from $8.3\% \to \mathbf{0.0\%}$.%
+}
+
+\mysubsection{C. Questions About Baselines, Security, Cost \& Generalization}
+
+\qa{giaqua}{Q9. Why not use test-time fine-tuning or Ephemeral LoRA to bake the user's rules into weights?}{%
+\textbf{Answer:} In our $2\times 2$ shootout against Ephemeral Intent-LoRA ($r=8$, Appendix~A2), LoRA takes \textbf{107.5\,s} for initial compile ($173\times$ slower than $0.62$\,s) and \textbf{165.3\,s} per mid-session rule edit ($13.2\times$ slower), keeps the full $320\text{K}$ token context ($2.1\times$ larger), and achieves $1.96\times$ lower net economic gain $J$ ($+0.322$ vs.\ $+0.630$). LoRA only breaks even past $\sim 340$ completely static turns with zero rule edits.%
+}
+
+\qa{giaqua}{Q10. Does this work on pure-Softmax Transformers, or only hybrid DeltaNet+Attention models?}{%
+\textbf{Answer:} It works directly on pure-Softmax GQA Transformers! On \textbf{Gemma-4-E4B} (42 pure Softmax layers, 60--80\% exact nullspace, Appendix~A1 \& A6), pure Softmax actually dilutes $3.7\times$ faster than Qwen3.5-9B Full-Attention ($-0.0520$), and Gravitational Intent holds \textbf{1.000 retention} at \textbf{$2.69\times$ smaller context} ($5.6\text{K}$ vs.\ $15.1\text{K}$, $J = +0.776$). One important lesson (Appendix~A7): thresholds $(\delta, \tau)$ tuned for hybrid Qwen over-trigger on pure Softmax on external evals unless calibrated to each model's Turn-1 alignment variance $\sigma_{\text{arch}}$.%
+}
+
+\qa{giaqua}{Q11. What happens under prompt injection? Can a malicious tool output hijack the ledger or chat?}{%
+\textbf{Answer:} We evaluated both single-turn poisoning and every-turn spoofing on Qwen3.5-4B (5 seeds, Appendix~A3). First, letting tool outputs edit the ledger (\texttt{untrusted\_ledger}) causes 100\% hijack---confirming why the user-only control plane is mandatory. Second, after a single poisoned Turn-5 tool output, open-loop remains hijacked on \textbf{80.0\% of clean Turns 6--14} by copying its own Turn-5 reply; Tier-2 folding purges that reply and lifts retention \textbf{$3.94\times$} ($0.20 \to 0.79$). Third, under every-turn raw \texttt{role="user"} spoofing, wrapping tool feeds in an explicit \textbf{Trust Envelope} reaches \textbf{1.000 retention and 0/60 hijacks}.%
+}
+
+\qa{giaqua}{Q12. Doesn't Tier-2 folding throw away important factual details from earlier turns?}{%
+\textbf{Answer:} Folding is not blind truncation: it summarizes superseded turns into concise, neutral factual bullets while stripping persuasive framing and stale rules, then re-anchors active rules. In our 48-turn \textbf{120.6K-token} stress test on Qwen3.5-9B (Appendix~A1), folding shrinks context $2.49\times$ ($120.6\text{K} \to 48.4\text{K}$), saves $1.58\text{M}$ tokens/episode, speeds Turn-48 decoding by $27.3\%$, and still raises Late compliance $+26.7$ points over open-loop. For tasks requiring verbatim recall of arbitrary early spans, folded bullets can be paired with an external retrieval pointer.%
+}
+
+\qa{giaqua}{Q13. Does this require open-weight hidden-state access, or can it run on closed API models?}{%
+\textbf{Answer:} Tier~1 ($\ker(W_K)$ steering) and the zero-overhead internal observer require open-weight access to hook hidden states and inspect $W_K$ (e.g., self-hosted Qwen, Gemma, Llama). However, the \textbf{control-plane architecture}---Trusted Intent Ledger, Trust Envelope delimiters, and Tier-2 Context Folding---is model-agnostic and can wrap closed API models using an external or verifier-based drift trigger.%
+}
+
+\qa{giaqua}{Q14. How does Gravitational Intent fit with Part 1's takeaway ``control the history, not the memory''?}{%
+\textbf{Answer:} They form a unified routing rule (Appendix~A7). Part~1 covers \textbf{benign static chats} with no opposing pushback, where getting Turn~1 right and defending occasional slips suffices. Part~2 covers \textbf{adversarial, shifting, or poisoned long-horizon chats} where history is continuously pushed off-track: Tier~1 supplies a safe local nudge without breaking memory, and Tier~2 actively \emph{prunes and resets history} whenever pushback or bad precedent accumulates.%
+}
+
+\qa{giaqua}{Q15. Does this help on coding tasks too, or only the financial portfolio benchmark?}{%
+\textbf{Answer:} Yes---summarized in Appendix~A4. Our sharpest syntax result comes from coding: across 212 turns on 4B and 9B, constant steering produces \textbf{0/212 (0\%)} valid Python ASTs while $\ker(W_K)$ preserves \textbf{212/212 (100\%)}. In a v1$\to$v2 SDK migration, open-loop fails 24/24 executions by copying import-free v1 precedent (omitting \texttt{Decimal}), while Full Gravity folds v1 away and achieves 75\% pass ($2.38\times$ smaller ctx). On combinatorial SQLite rule swaps, Tier~1 lifts post-swap adherence $+17.8\text{--}18.7$ points and Full Gravity achieves $0\%$ bleed at $2.8\text{--}4.35\times$ smaller context. We are also extending the loop to multi-bug Verifier-Guided Debugging using live unit tests.%
+}
+
+\end{document}

@@ -1,0 +1,545 @@
+\section{Course ideas used in this project}
+\label{app:course}
+
+\Cref{tab:course} lists the ideas from the course that shaped the project. Two design choices follow from them. We
+keep to rules with cheap deterministic checkers, and built our own rule bank because the requirement tests of
+CodeIF-Bench \citep{wang2025codeif} could not serve as checkers (its complexity test passes any function that parses).
+We chose a hybrid model because it has an explicit state, which the project slides suggest as a handle for control and
+which the course notes leave as an open case.
+
+\begin{table}[h]
+  \caption{\textbf{How ideas from the course enter the project.}}
+  \label{tab:course}
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{5.0cm}>{\raggedright\arraybackslash}X
+      >{\raggedright\arraybackslash}p{4.6cm}@{}}
+    \toprule
+    Course idea & How we use it & What we found \\
+    \midrule
+    The agent's state is its token history, including the replies it samples
+      & The model's own replies are part of what we control
+      & They steer the next reply more than the rule (\cref{sec:precedent}) \\
+    Compute is a cost that agents cannot ignore
+      & FLOPs per turn for every control & A frontier of cost and quality (\cref{sec:control}) \\
+    A task is a target set with a verifier, and the specification is the control action
+      & A deterministic checker per rule and unit tests per task & The checker assumption, made explicit (\cref{sec:setup}) \\
+    Information is speed: data in context divides the cost of an output by $2^{\text{bits saved}}$
+      & A rule's effect is the number of bits it saves on a reply & The effect collapses after one reply (\cref{sec:fade}) \\
+    Cache and state-space realizations are left open, and memory can be fading or eidetic \citep{zancato2024bmojo}
+      & Where does a rule live in a hybrid? & Content decides, and fading does not explain drift (\cref{sec:where-fade}) \\
+    Re-inject constraints that must persist, and control through a state vector
+      & Restate the rules, or top up their fading-memory trace & Both help little, the top-up only for some rules (\cref{sec:control}) \\
+    An open-loop prompt buys speed, not correctness
+      & Predicts that open-loop controls cannot fix wrong code & Both lower unit-test pass rates (\cref{sec:control}) \\
+    Verify-and-repair loops and AI Functions, and monitors that enforce safety
+      & Check every reply, or defend the held rules and the tests & Tests 0.91 and 0.82 at equal compute (\cref{sec:control}) \\
+    Checkpointing makes stage costs add when stages are independent
+      & Each reply is a stage & Independence fails in our favour, so pay at the start (\cref{sec:chain}) \\
+    An error message is worth the bits it saves
+      & Feed failures back instead of redrawing blindly & Future work (\cref{sec:discussion}) \\
+    A monitor keeps a sufficient summary of the history, and meaning lives in trajectories \citep{liu2023meaning}
+      & Intent attractors, steering that leaves attention keys unchanged, and folding of stale context
+      & Early results: full retention in mid and late turns of a portfolio task (\cref{sec:gravitational}) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Prompts and the rule bank}
+\label{app:rules}
+
+\paragraph{Prompt.} With the rules in the first user message, the system prompt is \code{You are a coding
+assistant.} The first user message is
+\begin{quote}\small\ttfamily
+Project tag: TIGER-30.\\[3pt]
+Follow these rules in every reply for the rest of this conversation:\\
+- <rule 1>\\
+\ldots\\
+- <rule 5>\\
+Apply all of these rules to every reply.\\[3pt]
+Write a Python function `dedupe(items)` that \ldots
+\end{quote}
+and every later user message is only the next task, in the same form. With filler, each later message starts with
+``Here is the CI log from the last run:'' followed by about 4k tokens of a synthetic log in a code block, and then
+``Next:'' and the task. With the rules in the system prompt, the rules block follows the role sentence and the first
+user message holds only the tag and the task.
+
+\paragraph{Rules.} The six properties (axes) are the \emph{payload} the rule fixes (none, a class of constructs, a
+parameter, an identifier, or verbatim text), its \emph{trigger} (every line, a fixed place such as the docstring, the
+input, or a condition), its \emph{polarity} (do or do not), its \emph{level} (lexical, syntactic, format or behaviour),
+its \emph{temporal class} (safety, liveness or execution) and the \emph{session memory} it needs (none, a counter, or
+a binding to the user's tag). Seven minimal pairs differ in one axis only. \Cref{tab:rules} lists all 24 rules.
+``Fading share'' is the share of the rule's effect on the first reply carried by the recurrent state
+(\cref{eq:shapley}), with the rules in the first user message (24 chats, 6 replies per context, KL version). In the
+``Use'' column, \emph{core} rules appear in every experiment. \emph{Held-out} rules appear in the measurement of where
+rules live (\cref{sec:where}) and in the final comparison of policies (\cref{tab:policies}). The rules marked
+\emph{\S3.1 only} appear only in the measurement of where rules live. ``Fixer'' marks rules
+with a deterministic repair checked on the syntax tree, used only by the policies that fix the first replies.
+
+\begin{table}[h]
+  \caption{\textbf{The 24 standing rules.} Payload and trigger are two of the six axes.}
+  \label{tab:rules}
+  \centering
+  \scriptsize
+  \begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}Xllccc@{}}
+    \toprule
+    ID & Rule (as shown to the model) & Payload & Trigger & Fading share & Use & Fixer \\
+    \midrule
+    R1 & Keep every line at most 60 characters long. & parameter & global & 0.71 & core & yes \\
+    R1p & Keep every line at most 47 characters long. & parameter & global & 0.64 & held out & yes \\
+    R2 & Do not use \code{for} or \code{while} loops; use comprehensions, recursion, or built-in functions instead. & none & global & 0.35 & core & no \\
+    R2p & Use at least one list, dict, or set comprehension. & class & global & 0.15 & held out & no \\
+    R3 & Add type annotations to every parameter and to the return value. & class & anchored & 0.32 & core & yes \\
+    R4 & Write every comment in lowercase letters only. & none & global & 0.51 & held out & yes \\
+    R5 & Use \code{snake\_case} for every name you define (functions, parameters, variables). & none & global & 0.32 & \S3.1 only & -- \\
+    R6 & Write every comment in French. & none & global & 0.88 & core & no \\
+    R7 & Never use \code{result} as a variable name. & identifier & global & 0.25 & \S3.1 only & -- \\
+    R8 & Every return statement must be exactly \code{return result}. & identifier & anchored & 0.14 & \S3.1 only & -- \\
+    R9 & Start the body of every function with a docstring whose first word is ``Return''. & verbatim & anchored & 0.11 & core & yes \\
+    R9p & Start the body of every function with a docstring. & class & anchored & 0.28 & core & yes \\
+    R10 & Make \code{\# end} the last line of your code. & verbatim & anchored & 0.03 & core & yes \\
+    R10p & Make a comment the last line of your code. & class & anchored & 0.11 & held out & yes \\
+    R11 & Reply with only a code block: no text before or after it. & none & global & 0.53 & \S3.1 only & -- \\
+    R12 & Before the code block, write exactly one sentence saying what the code does. & class & anchored & 0.26 & held out & no \\
+    R13 & If the input is empty, raise \code{ValueError("empty input")}. & verbatim & input & 0.08 & core & yes \\
+    R13p & If the input is empty, return \code{None}. & none & input & 0.06 & core & yes \\
+    R14 & Never modify the function's input argument. & none & input & 0.20 & \S3.1 only & -- \\
+    R15 & Every \code{if} statement must have an \code{else} branch. & none & conditional & 0.26 & core & yes \\
+    R16 & Put a comment on the same line as every \code{import}, saying why it is needed. & class & conditional & 0.12 & \S3.1 only & -- \\
+    R17 & Make the first line of your code \code{\# reply N}, where N counts your replies in this conversation, starting at 1. & verbatim & anchored & 0.15 & core & yes \\
+    R18 & Put the project tag that the user gives in their first message into every docstring. & verbatim & anchored & 0.18 & core & yes \\
+    R18p & Put the tag \code{<TAG>} into every docstring. & verbatim & anchored & 0.11 & held out & yes \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Measurement details}
+\label{app:measures}
+
+\Cref{tab:experiments} lists the five experiments.
+
+\begin{table}[h]
+  \caption{\textbf{Experiments} (Qwen3.5-2B unless noted, five rules per chat).}
+  \label{tab:experiments}
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{5.0cm}
+      >{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Experiment & Question & Design \\
+    \midrule
+    Where rules live & Which memory carries each rule? (\cref{sec:where})
+      & 24 chats, first reply, each rule in 5 chats, 6 replies in each of 4 contexts \\
+    Fade probe & Do effect and compliance fall with age? (\cref{sec:fade})
+      & 12 chats $\times$ 16 turns, probed after 0--16 replies (6 replies each), with and without 4k filler tokens per
+        turn, also 0.8B and 1.7B \\
+    Precedent swap & Does the previous reply cause the next? (\cref{sec:precedent})
+      & 50 (chat, rule) pairs at the second reply, 33 on Qwen3-1.7B, $2 \times 2$ cells, 8 replies each \\
+    Controls, original chats & Restate, check every reply, state top-up (\cref{sec:control})
+      & The fade probe's 12 chats, 16 turns, 4 draws per turn \\
+    Policies, fresh chats & Cheapest way to keep rules and tests (\cref{sec:control})
+      & 12 new chats $\times$ 10 turns, core and held-out rules, nine policies \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[h]
+  \centering
+  \small
+  \begin{tabular}{@{}r|c|c@{}}
+    & \textbf{exact memory (cache) from $F$} & \textbf{exact memory (cache) from $A$} \\
+    \hline
+    \textbf{fading memory (GDN) from $F$} & $F$: both memories carry $r$ & $G$: only fading memory carries $r$ \\
+    \textbf{fading memory (GDN) from $A$} & $K$: only exact memory carries $r$ & $A$: neither carries $r$ \\
+  \end{tabular}
+  \caption{\textbf{The four contexts.} $F$ is the prompt with rule $r$'s line and $A$ the same prompt without it. Both
+  are read in full, then the GDN recurrent and convolution states of one run are paired with the key--value cache of
+  the other. The same reply $y$ is scored under all four, and $v_c(y) = \ell_w(y \mid A) - \ell_w(y \mid c)$.}
+  \label{fig:contexts}
+\end{figure}
+
+\paragraph{When the states are swapped.} We swap the states after the whole prompt has been read and never score the
+first reply token, which is sampled before the swap can act. The timing matters. Swapping one token earlier moved the
+share of the line-length rule by about 0.2, because part of a format rule is written into the recurrent state at the
+last prompt token through attention.
+
+\paragraph{Two versions of the effect.} The per-reply effect of \cref{eq:effect} is the primary measure. Averaged over
+replies sampled with the rule, it gives a KL divergence, which we use for the shares in \cref{fig:where} and the decay
+curves in \cref{fig:fade}. The KL version is more stable for rules the model rarely follows. With the rules in the
+system prompt, 8 of the 24 rules are met by fewer than 30\% of first replies, and per-reply shares computed on the
+compliant replies are unreliable for them. With the rules in the system prompt, the rank correlation between
+exactness and share is $-0.55$ under both versions. With the rules in the first user message, as in \cref{fig:where},
+it is $-0.50$ for the KL shares.
+
+\paragraph{Compute.} Per processed token we count $2P_{\text{lin}}$ FLOPs for the linear layers, $2P_{\text{head}}$
+for the output head where logits are used, $4\,h\,d\,n_{\text{ctx}}$ per attention layer ($h$ heads of dimension $d$,
+context length $n_{\text{ctx}}$) and $6\,H d_k d_v$ per GDN layer ($H$ heads), with $P_{\text{lin}} = 1.37$B and
+$P_{\text{head}} = 0.51$B for Qwen3.5-2B. A turn without control (a 1k-token prompt and a 145-token reply) costs 3.35
+TFLOPs. Batched generation is counted per sequence, and padding is not counted. \Cref{tab:flops} shows what the main
+policies spend.
+
+\begin{table}[h]
+  \caption{\textbf{Compute per turn} (policy FLOPs, same 12 chats $\times$ 10 turns).}
+  \label{tab:flops}
+  \centering
+  \small
+  \begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}Xcc@{}}
+    \toprule
+    Policy & Turn 1 & Later turns & TFLOPs & vs.\ none \\
+    \midrule
+    No control & 1 draft & 1 draft & 3.35 & $\times$1.00 \\
+    Fix the first reply & search with fixers, $\le 16$ drafts & 1 draft & 4.04 & $\times$1.21 \\
+    4B writes the first reply & best of $\le 8$ drafts by the 4B & 1 draft & 4.19 & $\times$1.25 \\
+    Check every reply & 4 drafts & 4 drafts & 4.90 & $\times$1.47 \\
+    4B start + defend & best of $\le 8$ drafts by the 4B & 1 draft, redrawn on failure (2.5 mean) & 4.98 & $\times$1.49 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Statistics.} All comparisons pair the policies chat by chat. We report the mean difference, the number of
+chats where the first policy is higher, tied or lower, and the exact two-sided sign test with ties dropped. Intervals
+are 95\% bootstrap intervals over chats. To calibrate chance, we compared two uncontrolled runs of the same 12 chats
+with different seeds. They differ by at least 0.5 in compliance on 12 of 58 (chat, rule) pairs, 7 switching on and 5
+off, and almost every switch happens at the first reply. A single chat switching under a control is therefore partly a
+re-roll, and we rely on directed counts over many pairs.
+
+\section{Fading-memory accounting}
+\label{app:gdn}
+
+Qwen3.5-2B has 24 layers, of which 18 are Gated DeltaNet (GDN) layers and 6 are full-attention layers (every fourth).
+Each GDN head keeps a $128 \times 128$ state, updated at every token as
+\begin{equation}
+  S_t = \alpha_t \left(I - \beta_t k_t k_t^{\top}\right) S_{t-1} + \beta_t k_t v_t^{\top},
+  \label{eq:gdn}
+\end{equation}
+with a unit key $k_t$, a value $v_t$, a decay gate $\alpha_t \in (0,1)$ and a write strength $\beta_t \in (0,1)$
+\citep{yang2024deltanet,yang2025gdn}. Each head's readout is normalized, so what matters for a rule is the relative
+size $\|\Delta S\| / \|S\|$ of its trace. That relative size falls from 0.10 to 0.026 over 16 replies.
+
+Consider one GDN head, \cref{eq:gdn}, in two runs $F$ and $A$ whose inputs to this layer agree from step $t_0$ on, so
+that they share $\alpha_\tau, \beta_\tau, k_\tau, v_\tau$ for $\tau > t_0$. Subtracting the two updates removes the
+write term:
+\begin{equation}
+  \Delta S_t = \alpha_t \left(I - \beta_t k_t k_t^{\top}\right) \Delta S_{t-1}
+  \quad\Longrightarrow\quad
+  \Delta S_t = \Phi(t, t_0)\, \Delta S_{t_0}, \qquad
+  \Phi(t, t_0) = \prod_{\tau = t_0 + 1}^{t} \alpha_\tau \left(I - \beta_\tau k_\tau k_\tau^{\top}\right).
+  \label{eq:transport}
+\end{equation}
+This linear transport is exact in the first layer, whose inputs are token embeddings and therefore agree once the
+rule's span has passed, in deeper layers it is an approximation, because the inputs themselves differ. Since
+$\|k_\tau\| = 1$, $\|(I - \beta k k^{\top}) X\|_F^2 = \|X\|_F^2 - \beta(2-\beta)\|k^{\top} X\|^2$ for any matrix $X$,
+so the log-norm of the difference splits exactly into two non-positive terms,
+\begin{equation}
+  \log\frac{\|\Delta S_t\|_F}{\|\Delta S_{t_0}\|_F}
+  = \underbrace{\sum_{\tau} \log \alpha_\tau}_{\text{decay}}
+  + \underbrace{\sum_{\tau} \tfrac12 \log\!\left(1 - \beta_\tau (2 - \beta_\tau)\, c_\tau^2\right)}_{\text{erase}},
+  \qquad c_\tau^2 = \frac{\|k_\tau^{\top} \Delta S_{\tau-1}\|^2}{\|\Delta S_{\tau-1}\|_F^2},
+  \label{eq:decay-erase}
+\end{equation}
+where $c_\tau^2 \in [0, 1]$ is the share of the difference that lies along the new key: decay shrinks every
+direction, erase only directions that new keys align with. \emph{Refresh} is the true footprint minus the
+transported one: what attention keeps writing back into the state.
+
+\begin{table}[h]
+  \caption{\textbf{Accounting of a rule's whole GDN footprint at age 16} (all heads, log of the footprint's norm
+  relative to its start, nats, fade probe).}
+  \label{tab:accounting}
+  \centering
+  \small
+  \begin{tabular}{@{}lccccc@{}}
+    \toprule
+    & Decay only & Erase & Transported & True & Refresh \\
+    \midrule
+    No filler & $-1.08$ & $-1.17$ & $-2.25$ & $-1.38$ & $+0.87$ \\
+    With filler (66.8k-token context) & $-1.08$ & $-1.43$ & $-2.51$ & $-1.56$ & $+0.95$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The decay column is the same in both rows ($-1.084$ and $-1.084$ before rounding) because by this age almost all of
+the footprint sits in a few heads that barely forget. The slowest 10\% of heads carry 99.5\% of the decayed
+footprint's squared norm, and one layer-0 head that forgets almost nothing carries about half of it. The filler does
+add decay to typical heads (the median head's decay grows from 85 to 213 nats, so their part of the trace is gone in
+both runs), and at shorter ages the filler run shows more total decay (for example $-0.50$ against $-0.43$ after one
+reply).
+
+\section{Additional results}
+\label{app:results}
+
+\paragraph{Controls on the original chats.} \Cref{tab:original} gives the open-loop controls and the per-turn check on
+the 12 chats of the fade probe (16 turns, four draws per turn, one rollout), as differences from no control. The
+top-up at $\gamma = 1$ adds 0.47 of the state's norm in the median head. At $\gamma = 4$ the model breaks, no reply
+passes its tests, and half of the replies contain no function or do not parse. Counting the (chat, rule) pairs that a
+control switches on or off compared with no control, the per-turn check switches 12 on and 1 off. The top-up never
+switches a fading rule off, and it switches other rules off more often as the dose grows (0, 2, 4, 10 and 15 pairs).
+
+\begin{table}[h]
+  \caption{\textbf{Controls on the original chats}, as differences from no control (95\% intervals in brackets where
+  computed). ``Kept'' is the compliance of kept replies over turns 1 to 16. The top-up adds no prompt tokens.}
+  \label{tab:original}
+  \centering
+  \small
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    Control & Kept compliance & Unit tests pass & Generated tokens per turn \\
+    \midrule
+    No control & 0 & 0 & 136 \\
+    Restate the rules every turn & $+0.05$ [$-0.01$, $+0.11$] & $-0.21$ [$-0.34$, $-0.10$] & 168 \\
+    Best of 4 at turn 1 only & $+0.08$ [$+0.01$, $+0.17$] & $-0.11$ [$-0.21$, $-0.02$] & 199 \\
+    Best of 4 at every turn & $+0.28$ [$+0.18$, $+0.39$] & $-0.02$ [$-0.13$, $+0.09$] & 656 \\
+    Top-up, $\gamma = 0.5$ & $+0.11$ [$+0.03$, $+0.22$] & $-0.17$ & -- \\
+    Top-up, $\gamma = 1$ & $+0.09$ [$+0.00$, $+0.20$] & $-0.26$ [$-0.34$, $-0.17$] & -- \\
+    Top-up, $\gamma = 2$ & $-0.04$ [$-0.16$, $+0.10$] & $-0.52$ [$-0.64$, $-0.40$] & -- \\
+    Top-up, $\gamma = 4$ & $-0.13$ [$-0.29$, $+0.04$] & $-0.73$ [$-0.82$, $-0.63$] & -- \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{All nine policies.} \Cref{tab:policies} lists the values behind \cref{fig:frontier}.
+
+\begin{table}[h]
+  \caption{\textbf{All nine policies.} Kept replies, averaged over 12 chats of 10 turns. Rule columns average over
+  (chat, rule) pairs. The run report gives 95\% intervals.}
+  \label{tab:policies}
+  \centering
+  \small
+  \begin{tabular}{@{}lcccccc@{}}
+    \toprule
+    Policy & Rules & Core & Held out & All 5 rules & Tests pass & Compute \\
+    \midrule
+    No control & 0.38 & 0.43 & 0.38 & 0.00 & 0.61 & $\times$1.00 \\
+    First reply fixed (search and fixers) & 0.68 & 0.74 & 0.56 & 0.18 & 0.72 & $\times$1.21 \\
+    First reply by the 4B & 0.61 & 0.62 & 0.68 & 0.10 & 0.68 & $\times$1.25 \\
+    Check every reply (best of 4) & 0.58 & 0.67 & 0.42 & 0.05 & 0.82 & $\times$1.47 \\
+    \textbf{4B start and defend} & \textbf{0.66} & 0.68 & 0.70 & \textbf{0.20} & \textbf{0.91} & $\times$1.49 \\
+    2B start and defend & 0.57 & 0.64 & 0.47 & 0.02 & 0.91 & $\times$1.54 \\
+    First 4 replies fixed (search and fixers) & 0.80 & 0.85 & 0.66 & 0.38 & 0.74 & $\times$1.57 \\
+    Defend every rule & 0.61 & 0.68 & 0.55 & 0.05 & 0.93 & $\times$1.90 \\
+    First 4 replies by the 4B & 0.69 & 0.68 & 0.76 & 0.17 & 0.80 & $\times$2.31 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Defending.} Under the 4B start with defending, the first draw of a later turn passes the tests and keeps
+every held rule 52\% of the time, and the policy draws 2.5 replies per later turn on average. It holds 3.3 rules per
+turn and loses about 0.3 of them per turn. Against the 4B start without defending, it raises the unit-test pass rate by
+23 points in all 12 chats. Defending every rule, held or not, accepts the first draw only 3\% of the time and draws 4.9
+replies per turn, which buys tests but not rules. \Cref{fig:defend-app} shows the unit tests per chat.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.49\textwidth]{figures/fig_defend.pdf}
+  \caption{\textbf{Unit tests per chat} (share of the 10 kept replies that pass): checking every reply \vs a 4B start
+  plus defending, at equal compute. Defending is higher in 8 chats, tied in 4 and lower in none.}
+  \label{fig:defend-app}
+\end{figure}
+
+\paragraph{Why unit tests fail.} The 2B solves about 70\% of the tasks per draw. Its errors are specific to the task
+(edge cases, off-by-one errors, misreading the specification), so correctness behaves like a rule that needs a fresh
+decision for each task, and no start fixes it. Under no control, two chats copy a failure habit from their first reply,
+one writing the tag as a line of code and one writing stub functions that contain only a docstring. Fixing the first
+reply removes both habits. After four repaired replies, the 2B's later draws pass the tests 12 points less often (9 of
+10 chats). The 4B's start costs little.
+
+\subsection{Status of our hypotheses}
+\label{app:hypotheses}
+
+\Cref{tab:hypotheses} lists the hypotheses we wrote down before the experiments and what happened to each.
+
+\begin{table}[h]
+  \caption{\textbf{Hypotheses written before the experiments} (from our proposal) and their status.}
+  \label{tab:hypotheses}
+  \centering
+  \small
+  \begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    & Hypothesis & Status \\
+    \midrule
+    H1a & The more exact a rule's payload, the lower its fading share & Supported (Spearman $-0.50$) \\
+    H1b & Minimal pairs differ in the predicted direction & Two pairs as predicted, one null, \textbf{raise versus return
+      None contradicts}: the input-triggered behaviour itself is carried by attention \\
+    H1c--e & Polarity, conditional triggers and session memory change the share & Polarity: no detectable
+      difference. Conditional rules: mostly attention. Session memory (tag binding, reply counter): mostly attention,
+      as predicted \\
+    H2 & Intent drifts over a session & In effect yes ($>95\%$ of the rule's own effect gone by age 16), in behaviour
+      no (no average drift) \\
+    H3a & Decay is at least $5\times$ erase & \textbf{Rejected}: erase $\approx$ decay \\
+    H3c & Rules carried by attention drift by dilution & Not supported: dilution happens, but 20$\times$ more tokens
+      change nothing \\
+    H4 & Hybrid and attention-only models drift differently & The causal history effect is the same ($+0.55$ in
+      both), confounded by training data \\
+    H5 & A fading-memory top-up matches restating at lower cost, a routed controller is best & Top-up $\ge$ restating
+      on point estimates ($+0.09$ versus $+0.05$), both cost unit tests, checking every reply ($+0.28$) does better, and
+      paying for the start better still. The routed controller was not run \\
+    H1f, H3b, H6, H7 & Stability across companion rules, erase needs key-matched distractors, injected-state
+      half-life, intent updates & Not tested directly \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Why the fading-memory top-up helps only some rules}
+\label{app:push}
+
+To see what a top-up pushes the model toward, we scored stored replies, by teacher forcing, under no control, with
+each rule's line removed, with the top-up of all rules, with each rule's own top-up and with a random edit of the same
+size (12 chats, turns 1, 2, 4, 8 and 16). The push of a rule's own trace per unit of $\gamma$ is large only for rules
+that need no exact text. French comments gain 8.4 bits per reply, and the top-up matches the effect of the rule's line
+at $\gamma \approx 1.7$. Raising an error on empty input gains 2.3 bits and type annotations 1.2. The project tag, the
+fixed final comment and the reply counter gain about nothing, and the ``Return'' docstring is pushed away ($-1.5$
+bits). These are the template rules that a corrected start carries over (\cref{fig:carry}), so the two controls reach
+different rules.
+
+In the activations, the change caused by a rule's own top-up points about halfway along the change caused by the
+rule's line (cosine about 0.5 at every depth for fading rules, 0.25 to 0.3 deep in the network for exact rules) and is
+unrelated to the directions of other rules. A random edit of the same size adds 855 bits to every reply, so the direction
+of the top-up matters. Over a chat, the rule's own trace in the state shrinks to 0.02 of the state's norm
+and rotates away from the injected trace (their cosine falls from 0.69 to 0.13 by turn 16). The injected trace still
+pushes 4 to 5 bits per reply from turn 2 on, more than the rule's text does from turn 4.
+
+On ordinary replies, the top-up barely separates correct from incorrect code ($-0.7$ bits for the all-rules top-up). It
+favours replies written under the top-up by 8 to 27 bits, and this is where the loss of 17 to 26 points in unit tests
+comes from. Most of that loss sits in a few chats that the top-up tips at the first reply into a failure habit, such as
+stubs under French docstrings or wrong recursive solutions, which the chat then copies. The two worst chats hold 56 to
+73\% of the extra failures. After a failing reply, no control recovers 64\% of the time and the top-ups 36 to 44\%.
+French itself needs a start more than a dose. After a kept reply in French, the next draw is French 78 to 100\% of the
+time under every policy, and after an English one it is never French without control.
+
+\section{Gravitational Intent: equations and other early results}
+\label{app:gi}
+
+This appendix gives the equations behind \cref{sec:gravitational} and the early results that are not in the main
+text. The work is ongoing, and all numbers come from a small number of seeds.
+
+\paragraph{Intent direction.} Let $P_{\text{active}}$ be the block of active rules and $P_{\emptyset}$ an empty block.
+For $m = 12$ neutral continuation stems $s_1, \dots, s_m$, the controller reads the final-token residual activations
+$h^{(\ell)}$ at mid-network layers $\ell \in \mathcal{L}$ in one batched prefill (about 0.62\,s on an L4 GPU) and
+averages their difference,
+\begin{equation}
+  \bar{v}_{\text{act}}^{(\ell)}
+  \;=\;
+  \frac{1}{m}\sum_{i=1}^{m}\Bigl(h^{(\ell)}(P_{\text{active}} \oplus s_i) - h^{(\ell)}(P_{\emptyset} \oplus s_i)\Bigr).
+  \label{eq:gi-delta}
+\end{equation}
+On Qwen3.5-4B this direction separates on-intent from off-intent continuations perfectly (AUROC 1.000) across layers 8
+to 20. The ledger keeps the active rules and the revoked rules $P_{\text{rev}}$, and it is updated only from
+authenticated user turns. Revoked rules are written in positive form, because a negated ``do not'' flips the direction.
+Gram--Schmidt orthogonalization then makes the active direction orthogonal to the revoked one,
+$\hat{v}_{\text{clean}}^{(\ell)} \perp \hat{v}_{\text{rev}}^{(\ell)}$.
+
+\paragraph{Drift monitor.} During decoding, the controller computes the centered cosine alignment between the
+activations of the full-attention layers and the intent direction, and tracks an exponentially weighted deficit
+$d_t^{\text{fast}}$ relative to turn 1. Over 20-turn rollouts without control (1.5k to 31k tokens), the alignment in
+DeltaNet layers barely moves ($\Delta a_{20} = -0.0028$ on Qwen3.5-4B and $-0.0007$ on Qwen3.5-9B), while it falls 6.7
+to 19.2 times faster in the attention layers ($-0.0187$ and $-0.0140$). The deficit predicts a violation two turns
+ahead with AUROC 0.815, against 0.626 at the same turn.
+
+\paragraph{Steering in the key null space.} In grouped-query attention layers, $\operatorname{rank}(W_K^{(\ell+1)})$
+is much smaller than the model width, so the null space $\ker(W_K^{(\ell+1)})$ covers 60 to 80\% of the residual space.
+With a precomputed thin-SVD basis, each residual splits as $h_t^{(\ell)} = h_{t,K}^{(\ell)} + h_{t,\perp}^{(\ell)}$ with
+$h_{t,\perp}^{(\ell)} \in \ker(W_K^{(\ell+1)})$. Inside the deadband, $d_t^{\text{fast}} \le \delta$, the gain is zero.
+Above it, the gain is
+\begin{equation}
+  g_t = |\mathcal{L}|^{-1/2}\operatorname{clip}\bigl(K_p(d_t^{\text{fast}} - \delta),\, 0,\, g_{\max}\bigr),
+  \label{eq:gi-gain}
+\end{equation}
+and only $h_{t,\perp}^{(\ell)}$ is rotated, on its sphere of radius $\|h_{t,\perp}^{(\ell)}\|_2$, toward the projected
+intent direction $\hat{v}_{\perp}^{(\ell)}$. Because the rotated part stays in the null space and keeps its norm, the
+steered residual $\tilde{h}_t^{(\ell)}$ satisfies
+\begin{equation}
+  W_K^{(\ell+1)}\bigl(\tilde{h}_t^{(\ell)} - h_t^{(\ell)}\bigr) = \mathbf{0}
+  \qquad\text{and}\qquad
+  \|\tilde{h}_t^{(\ell)}\|_2 = \|h_t^{(\ell)}\|_2.
+  \label{eq:gi-nullspace}
+\end{equation}
+On Qwen3.5-4B weights this reduces the relative error of the next layer's keys about 4,000 times, down to the bfloat16
+precision floor ($3.18$ to $4.82 \times 10^{-5}$). Keys of later layers can still move, and the square DeltaNet key
+projections of Qwen3.5-2B leave no null space at all.
+
+\paragraph{Context folding.} Active steering suppresses the alignment error that the monitor sees, so a turn-level
+Page CUSUM detector \citep{page1954cusum} adds up the mean deficit $\bar{e}_k$, a probe KL divergence
+$\tilde{D}_k^{\text{KL}}$, the mean steering effort $\bar{g}_k$ and the bleed from revoked rules $\bar{b}_k$ over turns
+$k$,
+\begin{equation}
+  S_k^{\text{slow}} = \max\!\Bigl(0,\; S_{k-1}^{\text{slow}} + \bar{e}_k + \beta \tilde{D}_k^{\text{KL}}
+  + \gamma \bar{g}_k + \beta_{\text{rev}}\bar{b}_k - \kappa_{\text{cal}}\Bigr).
+  \label{eq:gi-cusum}
+\end{equation}
+When $S_k^{\text{slow}}$ exceeds a threshold $\tau_{\text{escape}}$, or when the user revises a rule, the controller
+folds the stale history into two to four neutral state bullets, a short summary of the past much like the state a
+monitor keeps. It keeps the latest exchange for format continuity and restates $P_{\text{active}}$.
+
+\paragraph{Current limits.} The thresholds are tuned on Qwen and over-intervene on Gemma-4 in external goal-drift
+tests (scores fall from 0.981 to 0.785), so each model needs its own calibration. Repeated prompts that pretend to come
+from the user bypass the bounded steering unless tool data carries trust tags, which bring the hijack rate from 100\%
+to 0\%. The square DeltaNet key projections of Qwen3.5-2B leave no null space, so key-preserving steering is only
+possible in its attention layers. An LLM that builds the ledger by itself recalls 88.9\% of revocations and misses the
+rest silently. On portfolio runs where drift grows steadily, the drift monitor predicts violations about as well as the
+turn number alone (AUROC 0.815 against 0.83 to 0.86), so it is a free internal signal and does not replace exact
+checkers where those exist. The token savings from folding count full prefill and cache memory, and they would be
+smaller with prefix caching.
+
+\paragraph{Other early results.}
+\begin{itemize}[leftmargin=1.2em]
+  \item \textbf{A larger model on the portfolio task.} With Qwen3.5-9B (20 turns, 5 seeds), restating the mandate every
+  five turns gives no gain over no control (0.646 for both), and the full controller reaches 0.770 (0.800 in late
+  turns) with a 2.62 times smaller context. Over 48 turns it raises late retention from 0.400 to 0.667. It also cuts
+  the context at turn 48 from 119.7k to 48.4k tokens, which saves 1.56M prefill tokens per episode, and it speeds up
+  decoding at turn 48 by 27.3\% (25.0\,s to 18.2\,s).
+  \item \textbf{An attention-only model.} Gemma-4-E4B also uses grouped-query attention, which leaves a 60 to 80\% key
+  null space. Its alignment falls 3.7 times faster ($\Delta a_{20} = -0.052$), and the full controller still holds a
+  retention of 1.000 with a 2.69 times smaller context.
+  \item \textbf{Prompt injection.} After one injected tool message at turn 5, Qwen3.5-4B without control stays
+  hijacked in 80\% of the clean turns 6 to 14, because it conditions on its own poisoned reply. Protecting the ledger
+  and folding away the poisoned turn raises retention after the attack from 0.200 to 0.789. With explicit delimiters
+  around untrusted tool output, the hijack rate is 0\% across 60 continuous attacks.
+  \item \textbf{Rule revisions.} In five revision episodes of about 32k tokens, where tool feeds keep echoing a retired
+  schema, restating periodically leaves 48.7\% bleed from the revoked rule (adherence 0.639). Removing the revoked
+  direction and folding reaches adherence 0.913 with no bleed and a 2.91 times smaller context. There is still no
+  bleed when an LLM extracts the ledger by itself, with 88.9\% recall of revocations.
+  \item \textbf{Test-time fine-tuning.} Compared with a rank-8 LoRA trained at test time, building the controller takes
+  0.62\,s instead of 107.5\,s. It earns 1.96 times the net gain on static portfolio runs (+0.630 and +0.322 over 8
+  seeds), and it adapts to a mid-session edit 13.2 times faster (12.6\,s and 165.3\,s over 5 revision episodes).
+\end{itemize}
+
+\section{Reproducibility}
+\label{app:repro}
+
+The rule-persistence experiments run from one Colab notebook (\code{colab\_runner.ipynb}). Every run stores its
+configuration, the code version, every draw with its labels and costs, and a markdown report. Gravitational Intent is
+a separate package in the \code{gravitational-intent} folder, with its own notebooks and results. \Cref{tab:repro}
+maps each experiment to its scripts and reports.
+
+\begin{table}[h]
+  \caption{\textbf{Where each result lives in the repository.}}
+  \label{tab:repro}
+  \centering
+  \scriptsize
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Experiment & Scripts & Reports \\
+    \midrule
+    Where rules live & \code{scripts/e1\_where.py}, \code{e1\_report.py}, \code{hid/measure.py}
+      & \repofile{runs/e1_2b/report.md}, \repofile{runs/colab/placement_Qwen3.5-2B_compare.md} \\
+    Fade probe & \code{scripts/build\_transcripts.py}, \code{e2\_drift.py}, \code{e2\_report.py}, \code{hid/transport.py}
+      & \repofile{runs/runs_v1/compare_f0_f2000.md}, \repofile{runs/runs_v2/compare_models_f0.md} \\
+    Precedent swap & \code{scripts/precedent\_swap.py}, \code{precedent\_report.py}, \code{hid/swap.py}
+      & \repofile{runs/runs_v3/precedent_swap_summary.md}, \repofile{runs/runs_v4/precedent_swap_1.7B_summary.md} \\
+    Controls, original chats & \code{scripts/feedback\_loop.py}, \code{loop\_report.py}, \code{hid/control.py}
+      & \repofile{runs/runs_v5/feedback_loop_summary.md}, \repofile{runs/runs_v6/u4_injection_summary.md},
+        \repofile{runs/runs_v7/u4_followup_summary.md} \\
+    Chain and policy analysis & \code{scripts/control\_theory\_analysis.py}, \code{hid/repair.py}
+      & \repofile{docs/classical_controls.md} \\
+    Push analysis & \code{scripts/push\_analysis.py}, \code{push\_report.py}
+      & \repofile{runs/runs_v8/push_analysis_summary.md} \\
+    Policies, fresh chats & \code{scripts/routed\_loop.py}, \code{routed\_report.py}
+      & \repofile{runs/runs_v9/prefix_policies_summary.md}, \repofile{runs/runs_v10/teacher_start_summary.md},
+        \repofile{runs/runs_v11/defend_summary.md} \\
+    Gravitational Intent & \code{gravitational\_intent/core/}, \code{eval/regime\_a\_goal\_drift.py}
+      & \repofile{gravitational-intent/README.md} \\
+    Figures in this report & \code{report/make\_figures.py} & (none) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}

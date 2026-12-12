@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gravitational-intent"
+version = "0.1.0"
+description = "Gravitational Intent States: Closed-Loop Semantic Attractor Control for Transductive Intent Persistence"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.3.0",
+    "transformers>=4.51.0",
+    "accelerate>=1.0.0",
+    "matplotlib>=3.8.0",
+]
+
+[project.optional-dependencies]
+lora = [
+    "peft>=0.13.0",
+    "bitsandbytes>=0.44.0",
+]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["gravitational_intent*"]

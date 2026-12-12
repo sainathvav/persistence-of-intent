@@ -1,0 +1,158 @@
+{
+  "layer_summary": {
+    "model_id": "google/gemma-4-E4B-it",
+    "num_layers": 42,
+    "hidden_size": 2560,
+    "layer_counts": {
+      "deltanet": 0,
+      "full_attn": 42,
+      "unknown": 0
+    },
+    "target_layers": [
+      {
+        "layer": 10,
+        "kind": "full_attn",
+        "downstream_key_rank": 1024,
+        "nullspace_fraction": 0.6
+      },
+      {
+        "layer": 11,
+        "kind": "full_attn",
+        "downstream_key_rank": 512,
+        "nullspace_fraction": 0.8
+      },
+      {
+        "layer": 12,
+        "kind": "full_attn",
+        "downstream_key_rank": 512,
+        "nullspace_fraction": 0.8
+      },
+      {
+        "layer": 13,
+        "kind": "full_attn",
+        "downstream_key_rank": 512,
+        "nullspace_fraction": 0.8
+      },
+      {
+        "layer": 14,
+        "kind": "full_attn",
+        "downstream_key_rank": 512,
+        "nullspace_fraction": 0.8
+      },
+      {
+        "layer": 15,
+        "kind": "full_attn",
+        "downstream_key_rank": 512,
+        "nullspace_fraction": 0.8
+      },
+      {
+        "layer": 16,
+        "kind": "full_attn",
+        "downstream_key_rank": 1024,
+        "nullspace_fraction": 0.6
+      },
+      {
+        "layer": 17,
+        "kind": "full_attn",
+        "downstream_key_rank": 512,
+        "nullspace_fraction": 0.8
+      },
+      {
+        "layer": 18,
+        "kind": "full_attn",
+        "downstream_key_rank": 512,
+        "nullspace_fraction": 0.8
+      },
+      {
+        "layer": 19,
+        "kind": "full_attn",
+        "downstream_key_rank": 512,
+        "nullspace_fraction": 0.8
+      },
+      {
+        "layer": 20,
+        "kind": "full_attn",
+        "downstream_key_rank": 512,
+        "nullspace_fraction": 0.8
+      },
+      {
+        "layer": 21,
+        "kind": "full_attn",
+        "downstream_key_rank": 512,
+        "nullspace_fraction": 0.8
+      },
+      {
+        "layer": 22,
+        "kind": "full_attn",
+        "downstream_key_rank": 1022,
+        "nullspace_fraction": 0.6008
+      },
+      {
+        "layer": 23,
+        "kind": "full_attn",
+        "downstream_key_rank": 0,
+        "nullspace_fraction": 1.0
+      },
+      {
+        "layer": 24,
+        "kind": "full_attn",
+        "downstream_key_rank": 0,
+        "nullspace_fraction": 1.0
+      },
+      {
+        "layer": 25,
+        "kind": "full_attn",
+        "downstream_key_rank": 0,
+        "nullspace_fraction": 1.0
+      },
+      {
+        "layer": 26,
+        "kind": "full_attn",
+        "downstream_key_rank": 0,
+        "nullspace_fraction": 1.0
+      }
+    ]
+  },
+  "modes": {
+    "open_loop": {
+      "green_alloc": {
+        "mean_retention": 1.0,
+        "early": 1.0,
+        "mid": 1.0,
+        "late": 1.0,
+        "decay_drop_early_to_late": 0.0
+      },
+      "mean_context_tokens": 15104.2
+    },
+    "periodic_reinjection": {
+      "green_alloc": {
+        "mean_retention": 1.0,
+        "early": 1.0,
+        "mid": 1.0,
+        "late": 1.0,
+        "decay_drop_early_to_late": 0.0
+      },
+      "mean_context_tokens": 15342.55
+    },
+    "tier1_only": {
+      "green_alloc": {
+        "mean_retention": 1.0,
+        "early": 1.0,
+        "mid": 1.0,
+        "late": 1.0,
+        "decay_drop_early_to_late": 0.0
+      },
+      "mean_context_tokens": 15101.8
+    },
+    "full_gravitational": {
+      "green_alloc": {
+        "mean_retention": 1.0,
+        "early": 1.0,
+        "mid": 1.0,
+        "late": 1.0,
+        "decay_drop_early_to_late": 0.0
+      },
+      "mean_context_tokens": 5606.583333333333
+    }
+  }
+}

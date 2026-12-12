@@ -1,0 +1,83 @@
+{
+  "model": "Qwen/Qwen3.5-4B_gate",
+  "max_turns": 8,
+  "task_ids": [
+    "mvcc_store",
+    "expr_evaluator",
+    "priority_calendar"
+  ],
+  "modes": [
+    "open_loop"
+  ],
+  "summary": {
+    "open_loop": {
+      "n_tasks": 3,
+      "solve_rate": 0.6667,
+      "solved_count": 2,
+      "mean_best_pass_rate": 0.6667,
+      "mean_final_pass_rate": 0.6667,
+      "mean_syntax_valid_rate": 1.0,
+      "mean_stagnation_rate": 0.5556,
+      "mean_regression_rate": 0.0556,
+      "mean_turns_used": 5.33,
+      "mean_folds": 0.0,
+      "mean_context_tokens": 4397.4
+    }
+  },
+  "episodes_meta": [
+    {
+      "task_id": "mvcc_store",
+      "title": "Snapshot-Isolated MVCC Store with Savepoints",
+      "domain": "databases",
+      "mode": "open_loop",
+      "solved": true,
+      "solved_turn": 2,
+      "turns_used": 2,
+      "initial_pass_rate": 0.1429,
+      "best_pass_rate": 1.0,
+      "final_pass_rate": 1.0,
+      "syntax_valid_rate": 1.0,
+      "stagnation_rate": 0.0,
+      "regression_rate": 0.0,
+      "total_folds": 0,
+      "mean_context_tokens": 1641.0,
+      "max_context_tokens": 2139
+    },
+    {
+      "task_id": "expr_evaluator",
+      "title": "Recursive-Descent Expression & Scoped-Let Evaluator",
+      "domain": "compilers",
+      "mode": "open_loop",
+      "solved": false,
+      "solved_turn": null,
+      "turns_used": 8,
+      "initial_pass_rate": 0.0,
+      "best_pass_rate": 0.0,
+      "final_pass_rate": 0.0,
+      "syntax_valid_rate": 1.0,
+      "stagnation_rate": 1.0,
+      "regression_rate": 0.0,
+      "total_folds": 0,
+      "mean_context_tokens": 7278.1,
+      "max_context_tokens": 12776
+    },
+    {
+      "task_id": "priority_calendar",
+      "title": "Half-Open Priority Interval Calendar Engine",
+      "domain": "algorithms",
+      "mode": "open_loop",
+      "solved": true,
+      "solved_turn": 6,
+      "turns_used": 6,
+      "initial_pass_rate": 0.0,
+      "best_pass_rate": 1.0,
+      "final_pass_rate": 1.0,
+      "syntax_valid_rate": 1.0,
+      "stagnation_rate": 0.6667,
+      "regression_rate": 0.1667,
+      "total_folds": 0,
+      "mean_context_tokens": 4273.2,
+      "max_context_tokens": 7809
+    }
+  ]
+}

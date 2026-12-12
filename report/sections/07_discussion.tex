@@ -1,0 +1,25 @@
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{Related work.} Instruction drift has mostly been studied in attention-only models, where instructions lose
+influence as attention to them decays \citep{li2024instability}, models get lost over many turns
+\citep{laban2025lost}, and attention to a goal can fade while behaviour survives \citep{dongre2026attention}, as we
+also observe. Models condition on their own earlier outputs \citep{sinha2025illusion,li2026ate,huang2026ownwords}.
+B'MOJO introduced fading and eidetic memory \citep{zancato2024bmojo}, and state transplants have located information
+in hybrids \citep{zeng2026whoasks}. We add where standing rules live in a hybrid, a causal comparison of history and
+rule in the same units, and controls priced by compute. Where a rule lives, and so what a state edit can reach, is
+specific to hybrids. Following one's own track record is not.
+
+\paragraph{Limitations.} Our coding results come from one main model family, with Qwen3-1.7B as the only
+attention-only comparison. Each experiment uses 12 chats and one rollout, so per-rule numbers are noisy. Rules are
+scored by automatic checkers (the French checker was not validated by hand), and the controllers use the same
+checkers, which is a best case. Tasks are simple and similar, and nothing pushes against the rules. Fixers exist for
+14 of the 18 rules we used, so the fixed start is a research instrument. Gravitational Intent is ongoing work with few
+seeds, and its thresholds still need calibration for each model (\cref{app:gi} lists its current limits).
+
+\paragraph{Future work.} Each direction relaxes one assumption. Cheap checkers could be replaced by approximate ones,
+to measure what their errors cost. Failing replies could be hidden from the model's context while the user still sees
+the full transcript. The checker's failure message could be fed back instead of redrawing blindly, since the course
+notes value an error message by the bits it saves. We also want to test whether the activation change caused by a
+clean history lines up with the intent direction of Gravitational Intent, and whether style rules such as French
+comments need a nudge only at the start.

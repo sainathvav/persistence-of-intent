@@ -1,0 +1,58 @@
+\section{The model copies itself}
+\label{sec:precedent}
+
+\begin{figure}[t]
+  \centering
+  \begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/fig_precedent.pdf}
+    \caption{Precedent swap at the second reply (50 pairs).}
+    \label{fig:swap}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/fig_persist.pdf}
+    \caption{A corrected first reply, fresh chats.}
+    \label{fig:persist}
+  \end{subfigure}
+  \caption{\textbf{The previous reply decides the next one.} (a) Compliance after the first reply is replaced by one of
+  the model's own replies that met or broke the rule, with the rule's line kept or removed. (b) The model's own
+  compliance on pairs that a corrected first reply met, against no control and the fitted two-state chain (dashed).}
+  \label{fig:precedent}
+\end{figure}
+
+\subsection{The precedent swap}
+
+Without intervention, a rule is followed later 75\% of the time when the chat's first reply met it and 18\% when it
+did not. To test whether the earlier reply causes this, we replaced the first reply with one of the model's own
+replies that met or broke the rule, matched on the other rules and the unit tests, and sampled the second reply with
+the rule's line kept or removed (50 pairs, 8 replies per case, shared random numbers).
+
+With the line kept, compliance is 0.74 after a reply that met the rule and 0.19 after one that broke it. With the line
+removed, it is 0.51 and 0.09 (\cref{fig:swap}). The history moves compliance by 55 points and
+the rule's line by 10 to 23. In bits (\cref{eq:effect}), the history saves 47 on compliant replies and the rule 6. The
+effect works in both directions, holds on the 11 perfectly matched pairs, and passes from reply to reply: at the ninth
+reply, swapping the eighth moves compliance by 23 points and swapping the first by 3. The attention-only Qwen3-1.7B
+shows the same 55-point effect (33 pairs), so this is in-context imitation shared by both architectures. Models are
+known to condition on their own earlier outputs \citep{sinha2025illusion,li2026ate}. We add a controlled test for
+standing rules that measures history and rule in the same units.
+
+\subsection{Why the first reply matters}
+\label{sec:chain}
+
+A two-state chain fits uncontrolled chats well. After a reply that met a rule, the next meets it with probability
+0.864, and after one that broke it, 0.095. Its long-run rate of 0.41 matches the observed 0.40. One turn ahead, given
+the kept replies, it also predicts the model's own compliance to within 0.02 under checking every reply, checking only
+the first reply, restating the rules and the two milder top-ups of \cref{sec:control}. Draws within a turn are tied
+together too: after a failed reply, 83\% of contexts produce no passing draw out of four, so redrawing in a bad state
+rarely helps.
+
+Over many turns, however, the chain underrates a good history. Rolled forward from a corrected first reply, it
+predicts the model's own compliance to fall from 0.86 at the second turn to 0.47 at the tenth. The corrected start
+measures 0.74 and 0.63 (\cref{fig:persist}). It begins lower than the chain predicts but fades far more slowly,
+because the whole visible history holds the habit, not only the last reply.
+
+The course notes show that checking every stage of a plan makes the stage costs add instead of multiply, provided the
+stages succeed independently \citep{handout}. Replies in a chat are stages that are far from independent, and this
+works in our favour. Control spent on reaching the good state at the start keeps paying off later, while checking in
+the bad state is expensive. \Cref{sec:control} tests this prediction.

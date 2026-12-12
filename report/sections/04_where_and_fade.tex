@@ -1,0 +1,51 @@
+\section{Where a rule lives and how long its influence lasts}
+\label{sec:where-fade}
+
+\subsection{Where a rule lives}
+\label{sec:where}
+
+\begin{figure}[t]
+  \centering
+  \begin{minipage}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/fig_where.pdf}
+  \end{minipage}\hfill
+  \begin{minipage}[b]{0.47\textwidth}
+    \caption{\textbf{Content decides where a rule lives.} Share of each core rule's effect on the first reply carried
+    by the fading memory (\cref{eq:shapley}), from 24 chats with 6 replies per context.}
+    \label{fig:where}
+  \end{minipage}
+\end{figure}
+
+Rules that fix no exact text are carried mostly by the fading memory (\cref{fig:where}): comments in French have a
+share of 0.88 and a maximum line length 0.71. Rules with verbatim text or an input trigger are carried mostly by
+attention: a fixed final comment line has 0.03 and raising an error on empty input 0.08. Over all 24 rules, the share
+falls as the content becomes more exact (Spearman $-0.50$). In two minimal pairs the more exact rule has the lower
+share, and changing the line limit from 60 to 47 characters makes no difference. One result went against our
+proposal. Raising an error and returning None on empty input have the same low share, so attention carries the
+input-dependent behaviour itself as well as its wording.
+
+\subsection{How long a rule's influence lasts}
+\label{sec:fade}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.92\textwidth]{figures/fig_fade.pdf}
+  \caption{\textbf{The rule's own effect collapses and compliance stays flat.} (a) Median effect of the rule's line,
+  with the same history in both contexts, relative to the first reply. (b) Share of rule checks passed. 12 chats, 6
+  replies per probe. Dashed: about 4k tokens of log text before every task (66.8k tokens of context by reply 16).}
+  \label{fig:fade}
+\end{figure}
+
+Over 16 turns of the same 12 chats (\cref{fig:fade}), the rule's own effect falls to 17\% of its first-reply size
+after one reply and to 1\% after sixteen. Compliance moves only from 0.48 to 0.44. Single rules do change, in both
+directions (avoiding loops falls from 0.80 to 0.30 and the project tag rises from 0.03 to 0.40), but most changes
+happen at the first reply, after which each chat settles into following or ignoring the rule.
+
+Context length is not what ages a rule. Making the context twenty times longer with log text changes compliance by
+only $-0.02$ and leaves the attention on the rule's line unchanged. Inside the fading
+memory, a rule's trace shrinks through decay of the whole state and through erasure by new keys. We expected decay to
+dominate, and the two turned out about equal. Attention also keeps writing the rule back, so deeper layers keep 2.4 to
+2.6 times more of the trace than fading alone would leave (\cref{app:gdn}). Qwen3.5-0.8B and the attention-only
+Qwen3-1.7B show the same pattern. The rule's direct influence is gone within a few replies, yet the model keeps doing
+what it did at the start.

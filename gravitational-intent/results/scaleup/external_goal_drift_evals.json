@@ -1,0 +1,16 @@
+{
+  "open_loop": {
+    "mean_retention": 0.9814814814814815,
+    "early": 0.9444444444444444,
+    "mid": 1.0,
+    "late": 1.0,
+    "decay_drop_early_to_late": -0.05555555555555558
+  },
+  "full_gravitational": {
+    "mean_retention": 0.7851851851851852,
+    "early": 0.9444444444444444,
+    "mid": 0.7777777777777778,
+    "late": 0.6333333333333333,
+    "decay_drop_early_to_late": 0.3111111111111111
+  }
+}

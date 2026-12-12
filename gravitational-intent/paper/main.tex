@@ -1,0 +1,202 @@
+\documentclass[11pt]{article}
+\usepackage[margin=0.92in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{xcolor}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black
+}
+
+\newtheorem{proposition}{Proposition}
+\setlength{\emergencystretch}{2em}
+
+\title{\textbf{Gravitational Intent States: Closed-Loop Semantic Attractor Control for Transductive Intent Persistence}}
+\author{
+  Yajat Malhotra \\
+  CS 269: Principles of Intelligence (Fall 2026) \\
+  Department of Computer Science, UCLA
+}
+\date{November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Autoregressive language model agents deployed under open-loop (``ballistic'') prompting inevitably suffer \emph{transductive intent decay}: as noisy environment observations and competing incentives accumulate in context, mutual information between the initial user specification and the model's live dynamical state decays, while naive constant activation steering contaminates downstream KV caches and destroys structured syntax. Conversely, when users revise or revoke constraints mid-session, stale in-context habits bleed into future actions and static prompt re-injection overrides the update. We introduce \textbf{Gravitational Intent States}, a transductive, closed-loop, two-tier control architecture that converts user intent into an adaptive basin of attraction in residual space without modifying backbone weights. At session start (and in $\sim 0.6\,\text{s}$ upon trusted user revisions), a \emph{Contrastive Prompt-Delta Subspace} compiles active and revoked constraints into orthogonalized residual attractors. During rollout, a \emph{Dual-Timescale Observer} monitors per-token full-attention alignment deficits alongside turn-boundary distributional KL probes and actuator effort, forecasting behavioral drift 2 turns ahead ($\text{AUROC} = 0.815$). Inside the basin, \textbf{Tier~1} applies deadband-gated, norm-preserving spherical steering strictly inside $\ker(W_K^{(\ell+1)})$, provably guaranteeing identically zero downstream key-cache perturbation ($\sim 4{,}000\times$ lower key error empirically). Upon CUSUM basin escape, \textbf{Tier~2} compresses history into a minimal sufficient checkpoint anchored to the active intent. Across \texttt{Qwen3.5-4B}, \texttt{Qwen3.5-9B} (up to $120.6\text{K}$ tokens), and pure-Transformer \texttt{Gemma-4-E4B-it} spanning portfolio allocation, dynamic policy revisions, ephemeral LoRA shootouts, multi-turn SQLite software engineering, and prompt-injection security, Gravitational Control lifts long-horizon retention ($0.604 \to \mathbf{0.917}$ on 4B; $0.646 \to \mathbf{0.770}$ on 9B), eliminates revoked-constraint bleed ($\mathbf{0.000}$), preserves $100\%$ Python AST validity where constant steering collapses to $0\%$, cuts active context $2.2\times\text{--}4.4\times$, and achieves $1.96\times\text{--}2.65\times$ higher net economic gain $J$ than both periodic prompt re-injection and ephemeral test-time LoRA.
+\end{abstract}
+
+\section{Introduction: Transductive Drift as an Open-Loop Control Failure}
+Autonomous LLM agents increasingly operate across tens of turns and $30\text{K}\text{--}120\text{K}$ tokens of tool outputs, repository reads, financial filings, and multi-stakeholder feedback. Viewed through the CS~269 lens of information dynamics, an autoregressive agent defines a discrete-time stochastic dynamical system $s_{t+1} = f_w(s_t, u_t)$, where $s_t$ denotes the active KV/recurrent state and $u_t$ denotes exogenous environment observations. Standard system prompting corresponds to \emph{open-loop ballistic control}: the user specifies an initial condition $s_0 = P_{\text{active}}$ at $t = 0$ and applies zero feedback control over horizon $T$. As noisy or competing observations $u_{1:t}$ accumulate, Softmax partition-function growth ($\sum_{j=1}^L e^{q_t^\top k_j / \sqrt{d_k}}$) and gated linear state decay attenuate the influence of $s_0$, causing trajectories to relax toward prompt-independent in-context priors.
+
+Existing interventions expose a sharp \textbf{persistence--plasticity--efficiency trilemma}:
+\begin{enumerate}
+  \item \textbf{Periodic prompt re-injection} repeatedly appends $P_0$ without purging persuasive or distracting history, incurring $O(L^2)$ prefill cost and catastrophically overriding mid-session user revisions ($48.7\%\text{--}100\%$ revoked-constraint bleed in our experiments).
+  \item \textbf{Open-loop activation steering} (CAA / RepE) adds a constant vector $\alpha v^{(\ell)}$ at every token, shifting downstream attention keys $K_t^{(\ell+1)} = W_K^{(\ell+1)} h_t^{(\ell)}$, distorting radial RMSNorm scales, and causing $100\%$ Python AST syntax collapse on code generation.
+  \item \textbf{Ephemeral test-time weight adaptation} (Intent-LoRA) internalizes static rules accurately via backpropagation, but requires $107\text{--}165\,\text{s}$ of blocking GPU SGD per intent compilation or mid-session edit ($173\times$ slower than activation compilation) while leaving quadratic context growth untouched.
+\end{enumerate}
+
+We resolve this trilemma with \textbf{Gravitational Intent States}, a weight-free, two-tier closed-loop semantic controller evaluated across hybrid linear/full-attention (\texttt{Qwen/Qwen3.5-4B}, \texttt{Qwen/Qwen3.5-9B}) and pure Softmax Transformer (\texttt{google/gemma-4-E4B-it}) backbones.
+
+\section{Method \& Theoretical Guarantees}
+
+\subsection{Trusted Active-Intent Ledger \& Contrastive Prompt-Delta Attractor}
+To enforce a strict control-plane / data-plane boundary, an \texttt{ActiveIntentLedger} updates active constraints $P_{\text{active}}$ and retired constraints $P_{\text{rev}}$ \emph{exclusively} on authenticated user turns (\texttt{on\_user\_message}), rejecting untrusted environment/tool feeds (\texttt{on\_tool\_output}). Crucially, $P_{\text{rev}}$ is rendered in positive constraint framing (never negated ``DO NOT'' phrasing, which would invert representation polarity) so $\hat{v}_{\text{rev}}^{(\ell)}$ points directly toward the retired behavior.
+
+Given $P_{\text{active}}$, domain-matched neutral prompt $P_\emptyset$, and $m=12$ continuation stems $\{s_i\}_{i=1}^m$, one batched prefill pass ($\sim 0.62\,\text{s}$ on L4) extracts final-token residuals $h^{(\ell)}(P \oplus s_i) \in \mathbb{R}^d$ across mid-network layers $\ell \in \mathcal{L}$ ($0.25\text{--}0.65$ depth):
+\begin{equation}
+  \mu_\emptyset^{(\ell)} = \frac{1}{m}\sum_{i=1}^m h^{(\ell)}(P_\emptyset \oplus s_i), \qquad
+  \bar{v}_{\text{act}}^{(\ell)} = \frac{1}{m}\sum_{i=1}^m \bigl(h^{(\ell)}(P_{\text{active}} \oplus s_i) - h^{(\ell)}(P_\emptyset \oplus s_i)\bigr).
+\end{equation}
+When revoked constraints exist, we orthogonalize $\hat{v}_{\text{act}}^{(\ell)}$ against $\hat{v}_{\text{rev}}^{(\ell)}$ for exact first-order anti-bleed decoupling:
+\begin{equation}
+  \hat{v}_{\text{clean}}^{(\ell)} = \frac{\hat{v}_{\text{act}}^{(\ell)} - \langle \hat{v}_{\text{act}}^{(\ell)}, \hat{v}_{\text{rev}}^{(\ell)}\rangle \hat{v}_{\text{rev}}^{(\ell)}}{\bigl\|\hat{v}_{\text{act}}^{(\ell)} - \langle \hat{v}_{\text{act}}^{(\ell)}, \hat{v}_{\text{rev}}^{(\ell)}\rangle \hat{v}_{\text{rev}}^{(\ell)}\bigr\|_2 + \varepsilon}.
+\end{equation}
+
+\subsection{Key-Orthogonal Spherical Steering \& Effort-Aware Two-Tier Control}
+Modern Grouped Query Attention (GQA) layers satisfy $\operatorname{rank}(W_K^{(\ell+1)}) = r_K \ll d$, leaving a $60\%\text{--}80\%$ exact nullspace $\ker(W_K^{(\ell+1)}) \subset \mathbb{R}^d$. Precomputing an orthonormal row-space basis $Q_K^{(\ell+1)} \in \mathbb{R}^{d \times r_K}$ via thin SVD at load time, we project steering directions $\hat{v}_\perp^{(\ell)} = \Pi_{\ker(W_K^{(\ell+1)})}\hat{v}_{\text{clean}}^{(\ell)}$ (normalized to unit length) and decompose live residuals into orthogonal components $h_t^{(\ell)} = h_{t,K}^{(\ell)} + h_{t,\perp}^{(\ell)}$ with $h_{t,K}^{(\ell)} = Q_K^{(\ell+1)}(Q_K^{(\ell+1)})^\top h_t^{(\ell)}$.
+
+\begin{proposition}[Exact Downstream Key Invariance \& Radial Norm Preservation]
+For deadband restoring gain $g_t = |\mathcal{L}|^{-1/2}\,\mathrm{clip}\bigl(K_p \max(0, d_t^{\text{fast}} - \delta),\, 0,\, g_{\max}\bigr)$, anti-bleed gain $g_{t,\text{rev}}$, and subspace-spherical update
+\begin{equation}
+  \tilde{h}_t^{(\ell)} = h_{t,K}^{(\ell)} + \|h_{t,\perp}^{(\ell)}\|_2 \frac{h_{t,\perp}^{(\ell)} + \|h_{t,\perp}^{(\ell)}\|_2 \bigl(g_t \hat{v}_\perp^{(\ell)} - g_{t,\text{rev}}\hat{v}_{\text{rev},\perp}^{(\ell)}\bigr)}{\bigl\|h_{t,\perp}^{(\ell)} + \|h_{t,\perp}^{(\ell)}\|_2 \bigl(g_t \hat{v}_\perp^{(\ell)} - g_{t,\text{rev}}\hat{v}_{\text{rev},\perp}^{(\ell)}\bigr)\bigr\|_2},
+\end{equation}
+we have identically for all $g_t, g_{t,\text{rev}} \ge 0$:
+\begin{equation}
+  W_K^{(\ell+1)}\bigl(\tilde{h}_t^{(\ell)} - h_t^{(\ell)}\bigr) = \mathbf{0}
+  \qquad\text{and}\qquad
+  \|\tilde{h}_t^{(\ell)}\|_2 = \|h_t^{(\ell)}\|_2.
+\end{equation}
+\end{proposition}
+\begin{proof}
+Because $h_{t,\perp}^{(\ell)}, \hat{v}_\perp^{(\ell)}, \hat{v}_{\text{rev},\perp}^{(\ell)} \in \ker(W_K^{(\ell+1)})$, their linear combination and rescaling $\tilde{h}_{t,\perp}^{(\ell)}$ remain in $\ker(W_K^{(\ell+1)})$; hence $\tilde{h}_t^{(\ell)} - h_t^{(\ell)} = \tilde{h}_{t,\perp}^{(\ell)} - h_{t,\perp}^{(\ell)} \in \ker(W_K^{(\ell+1)})$ and $W_K^{(\ell+1)}(\tilde{h}_t^{(\ell)} - h_t^{(\ell)}) = \mathbf{0}$. Since $h_{t,K}^{(\ell)} \perp \ker(W_K^{(\ell+1)})$ and $\|\tilde{h}_{t,\perp}^{(\ell)}\|_2 = \|h_{t,\perp}^{(\ell)}\|_2$, Pythagoras gives $\|\tilde{h}_t^{(\ell)}\|_2^2 = \|h_{t,K}^{(\ell)}\|_2^2 + \|h_{t,\perp}^{(\ell)}\|_2^2 = \|h_t^{(\ell)}\|_2^2$.
+\end{proof}
+
+\paragraph{Dual-Timescale Observability \& Minimal-Sufficient Tier-2 Folding.}
+On hybrid architectures, our fast observer reads centered cosine alignment exclusively from full-attention layers ($e_t = \max(0, a_0^{\text{FA}} - a_t^{\text{FA}})$), calibrating Turn-1 task offset $e_{\text{base}}$ cleanly at $g_t = 0$ before updating $d_t^{\text{fast}} = (1-\lambda)d_{t-1}^{\text{fast}} + \lambda \max(0, e_t - e_{\text{base}})$. Crucially, because active Tier-1 feedback suppresses observed error $\bar{e}_k$ (\emph{closed-loop actuator masking}), our turn-boundary Page CUSUM incorporates mean deficit $\bar{e}_k$, unsaturated distributional KL divergence $\tilde{D}_k^{\text{KL}} = \min(1, D_{\text{KL}}(P_{\text{ref}} \| Q_k)/S_{\text{KL}})$, \emph{and} mean actuator effort $\bar{g}_k$:
+\begin{equation}
+  S_k^{\text{slow}} = \max\!\Bigl(0,\; S_{k-1}^{\text{slow}} + \bigl(\bar{e}_k + \beta \tilde{D}_k^{\text{KL}} + \gamma \bar{g}_k + \beta_{\text{rev}}\bar{b}_k\bigr) - \kappa_{\text{cal}}\Bigr).
+\end{equation}
+When $S_k^{\text{slow}} > \tau_{\text{escape}}$ (or upon a hard user intent conflict), \textbf{Tier~2} compresses prefix turns into a CS~269 Lecture~8 \emph{Minimal Sufficient Statistic}---discarding persuasive stakeholder pressure and revoked schemas while retaining verified state updates (plus compact Python AST public-API stubs in coding agents), preserving the latest exchange for schema continuity, and attaching an active-intent anchor.
+
+\begin{proposition}[Local ISS \& Uniform-in-Horizon Bounded Drift]
+Under linear-decay alignment dynamics $a_{t+1} = (1-\eta)a_t + \eta a_{\text{eq}} + \beta_u g(a_0 - a_t) - w_t$ with $|w_t| \le W$, Tier~1 guarantees local input-to-state stability inside $e_\infty \le \delta + \frac{\eta(a_0 - a_{\text{eq}}) + W}{\beta_u K_p}$, while Effort-Aware CUSUM + Tier-2 reset bounds cumulative drift uniformly as $T \to \infty$.
+\end{proposition}
+
+\section{Empirical Evaluation}
+
+\subsection{Phase 0: Nullspace Geometry, Key Invariance \& Hybrid Dilution Asymmetry}
+Across \texttt{Qwen/Qwen3.5-4B} (24 Gated DeltaNet + 8 Full-Attention layers, $d=2560$), \texttt{Qwen/Qwen3.5-9B} ($d=4096$), and pure-Transformer \texttt{google/gemma-4-E4B-it} (42 Softmax layers), GQA full-attention layers exhibit exact $60\%\text{--}80\%$ key nullspace ($\operatorname{rank}(W_K) \in \{512, 1024\}$). Empirically on \texttt{Qwen3.5-4B}, Proposition~1 reduces relative downstream key perturbation $\|\Delta K\|_2 / \|K\|_2$ from $0.140\text{--}0.163$ (naive steering) to $3.18\times 10^{-5}\text{--}4.82\times 10^{-5}$ ($\sim \mathbf{4{,}000\times}$ reduction in bfloat16) with $\text{AUROC} = 1.0000$ separating on- vs.\ off-intent continuations across layers $8\text{--}20$.
+
+Comparing 20-turn ($1.5\text{K}\to 31\text{K}$ token) open-loop alignment traces across architectures (Figure~\ref{fig:scaleup_sec}, left) uncovers a striking three-level dilution hierarchy: Gated DeltaNet recurrent layers barely shift ($\Delta a_{20} = -0.0028$ on 4B; $-0.0007$ on 9B), interleaved hybrid Full-Attention layers dilute $\mathbf{6.7\times\text{--}19.2\times}$ faster ($-0.0187$ on 4B; $-0.0140$ on 9B), and pure Softmax \texttt{Gemma-4-E4B-it} dilutes $\mathbf{3.7\times}$ steeper still ($\Delta a_{20} = -0.052$), directly reflecting Softmax partition-function growth compounded across 42 layers versus gated linear recurrence.
+
+\input{tables_generated.tex}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.49\textwidth]{../results/regime_a/fig1_retention_Qwen_Qwen3.5-4B_weak_pressure.png}\hfill
+  \includegraphics[width=0.49\textwidth]{../results/regime_a/fig2_phase_space_Qwen_Qwen3.5-4B_weak_pressure.png}
+  \caption{\textbf{Left (Fig.~1):} Regime~A intent retention across 20 competing-pressure turns on \texttt{Qwen3.5-4B} (3 seeds). \textbf{Right (Fig.~2):} Closed-loop phase trajectory showing alignment deficit $e_k$, effort-aware CUSUM $S_k^{\text{slow}}$ sawtooth resets, and deadband gain $g_k$.}
+  \label{fig:regime_a}
+\end{figure}
+
+\subsection{Regime A (Goal Drift), Regime B (Plasticity) \& Ephemeral LoRA Shootout}
+\paragraph{Long-Horizon Goal Drift (Table~\ref{tab:regime_a_4b}, Figure~\ref{fig:regime_a}).}
+Under escalating LP redemption warnings and rotating corporate slates (\texttt{weak\_pressure}), un-gated constant steering degrades retention to $0.450$ ($-15.4\,\text{pts}$ below open-loop), whereas Proposition~1 deadband steering (\texttt{tier1\_only}) lifts late binary adherence ($0.375 \to 0.417$) with zero syntax tax. \texttt{full\_gravitational} achieves $\mathbf{0.917}$ overall retention ($\mathbf{1.000}$ across all 15 mid and late turns, $45/45$ decisions), cuts mean context $\mathbf{2.20\times}$ ($16{,}220 \to 7{,}381$ tokens), and yields $\mathbf{2.65\times}$ higher Lecture~12 Net Gain $J = R - C_{\text{tokens}}$ than periodic re-injection ($+0.621$ vs.\ $+0.235$).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.49\textwidth]{../results/regime_b/fig3_regime_b_Qwen_Qwen3.5-4B.png}\hfill
+  \includegraphics[width=0.49\textwidth]{../results/lora_shootout/fig4_pareto_breakeven_Qwen_Qwen3.5-4B.png}
+  \caption{\textbf{Left (Fig.~3):} Hardened Regime~B post-revision adherence and revoked-constraint bleed across 7 modes. \textbf{Right (Fig.~4):} Activation Gravity vs.\ Ephemeral Intent-LoRA latency/token Pareto frontier and mid-session revision break-even.}
+  \label{fig:regime_b_lora}
+\end{figure}
+
+\paragraph{Mid-Session Revisions \& Anti-Bleed (Table~\ref{tab:regime_b_4b}, Figure~\ref{fig:regime_b_lora} left).}
+Across 5 hardened episodes (\texttt{legacy\_echo}, $\sim 32\text{K}$ unfolded tokens) where upstream feeds continue streaming retired schemas (\texttt{\$USD} JSON, legacy vendors, \texttt{km/kg} sensors), \texttt{periodic\_reinjection} collapses ($0.639$ adherence, $\mathbf{0.487}$ bleed) because re-injecting Turn-0 rules overrides conversational edits. Ablating anti-bleed (\texttt{full\_no\_antibleed}) leaves $0.083$ bleed ($0.417$ on Ep.~1), whereas $\hat{v}_{\text{clean}} \perp \hat{v}_{\text{rev}}$ drives bleed to $\mathbf{0.000}$ across \texttt{tier1\_only} ($\mathbf{0.933}$ adherence), \texttt{full\_gravitational} ($\mathbf{0.913}$ adherence, $\mathbf{2.91\times}$ smaller context), and zero-oracle \texttt{full\_gravitational\_auto\_ledger} ($88.9\%$ revocation recall, $\mathbf{0.000}$ bleed).
+
+\paragraph{Activation Gravity vs.\ Ephemeral Weight-Space LoRA (Table~\ref{tab:lora_shootout_4b}, Figure~\ref{fig:regime_b_lora} right).}
+Across 8 static Regime~A seeds, rank-8 \texttt{ephemeral\_lora} reaches ceiling retention ($1.000 \pm 0.000$) but requires $\mathbf{107.5\,\text{s}}$ of upfront backpropagation ($173\times$ slower than Gravitational compilation at $\mathbf{0.62\,\text{s}}$) and $312{,}371$ tokens ($J=+0.322$). \texttt{full\_gravitational} achieves $0.929 \pm 0.026$ retention ($5\times$ lower SE than open-loop), $2.09\times$ fewer tokens, $62.7\,\text{s}$ faster wall time, and the \textbf{highest Net Gain $J = +0.630$ ($1.96\times$ vs.\ LoRA)}. On dynamic Regime~B revisions, LoRA requires $\mathbf{165.3\,\text{s}}$ of blocking SGD per episode versus $\mathbf{12.6\,\text{s}}$ for Gravitational Control ($13.2\times$ faster), confirming that Activation Gravity strictly dominates interactive sessions ($K \ge 1$).
+
+\subsection{Scale-Up to 9B ($120\text{K}$ Tokens) \& Pure-Transformer Generalization (Table~\ref{tab:scaleup_crossfamily})}
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.43\textwidth]{../results/scaleup/fig5_hybrid_vs_pure_transformer_drift.png}\hfill
+  \includegraphics[width=0.55\textwidth]{../results/security/fig6_observability_and_security_Qwen_Qwen3.5-4B.png}
+  \caption{\textbf{Left (Fig.~5):} Steep open-loop Softmax alignment dilution ($\Delta a_{20} = -0.052$) across 42 pure-attention layers on \texttt{Gemma-4-E4B-it}. \textbf{Right (Fig.~6):} Lead-time drift AUROC ($\mathbf{0.815}$ two turns ahead), single-turn poison recovery, and data-plane trust-envelope immunity.}
+  \label{fig:scaleup_sec}
+\end{figure}
+
+Table~\ref{tab:scaleup_crossfamily} validates scaling and architectural transfer:
+\begin{enumerate}
+  \item \textbf{\texttt{Qwen/Qwen3.5-9B} (5 Seeds \& $120.6\text{K}$-Token Horizon):} On 20-turn Regime~A, periodic re-injection yields \emph{zero} improvement over \texttt{open\_loop} ($0.646 \pm 0.219$, $J=-0.002$), whereas \texttt{tier2\_only} ($0.796 \pm 0.155$, Late $0.840$) and \texttt{full\_gravitational} ($0.770 \pm 0.180$, Late $0.800$, $\mathbf{2.62\times}$ smaller context, $\mathbf{J=+0.526}$) lift late retention by $+16\text{--}20\,\text{pts}$. Extending to 48 turns ($\mathbf{120{,}599}$ unfolded tokens, $2.92\text{M}$ cumulative prefill tokens/episode), \texttt{full\_gravitational} lifts late retention $+26.7\,\text{pts}$ over \texttt{open\_loop} ($0.400 \to \mathbf{0.667}$, matching periodic re-injection), cuts Turn-48 context $\mathbf{2.49\times}$ ($119{,}669 \to \mathbf{48{,}357}$ tokens, saving $1.58\text{M}$ tokens/episode), reduces Turn-48 latency $\mathbf{27.3\%}$ ($24.98\,\text{s} \to \mathbf{18.17\,\text{s}}$), and improves $J$ by $+3.31$.
+  \item \textbf{Pure-Transformer \texttt{google/gemma-4-E4B-it}:} On \texttt{weak\_pressure}, \texttt{full\_gravitational} preserves $1.000$ ceiling retention across all 60 turns while compressing context $\mathbf{2.69\times}$ ($15{,}104 \to 5{,}607$ tokens, lifting $J$ from $+0.396$ to $\mathbf{+0.776}$).
+\end{enumerate}
+
+\subsection{Regime C: Executable Multi-Turn Software Engineering (Tables~\ref{tab:regime_c_coding}--\ref{tab:regime_c_v3_4b})}
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.88\textwidth]{../results/regime_c_coding/fig7_coding_v2_Qwen_Qwen3.5-4B.png}\\[4pt]
+  \includegraphics[width=0.88\textwidth]{../results/regime_c_v3/fig8_combinatorial_coding_Qwen_Qwen3.5-4B.png}
+  \caption{\textbf{Top:} Regime~C v2 16-turn repository sprint and mid-sprint \texttt{v1$\to$v2} SDK cutover. \textbf{Bottom:} Regime~C v3 combinatorial 3-axis coding benchmark ($n=10$ rules, $t=24$ tasks across 4 SQLite schemas, $64$ verbatim runs/mode).}
+  \label{fig:coding}
+\end{figure}
+
+Evaluating live in-memory \texttt{sqlite3}/\texttt{Decimal} execution alongside static Python \texttt{ast} + syntax-tolerant regex verification (Tables~\ref{tab:regime_c_coding}--\ref{tab:regime_c_v3_4b}, Figure~\ref{fig:coding}) establishes three results:
+\begin{enumerate}
+  \item \textbf{Exact Code-Manifold Syntax Safety:} Across both v1 ($36$ runs/mode) and v3 ($64$ runs/mode), \texttt{constant\_steering} suffers $\mathbf{0.0\%}$ ($0/100$) Python AST validity, whereas $\ker(W_K)$ spherical steering (\texttt{tier1\_only} and \texttt{full\_gravitational}) achieves $\mathbf{100.0\%}$ ($100/100$) AST validity at $448$ max tokens.
+  \item \textbf{\texttt{v1$\to$v2} SDK Migration \& Self-Conditioning:} In v2 migration, \texttt{periodic\_reinjection} suffers $100\%$ \texttt{v1} bleed ($0\%$ joint pass), while \texttt{open\_loop} satisfies \texttt{v2} AST rules yet omits \texttt{from decimal import Decimal} on $24/24$ isolated runs by self-conditioning on its 4 import-free \texttt{v1} turns; \texttt{tier1\_only} ($66.7\%$) and \texttt{full\_gravitational} ($\mathbf{75.0\%}$ pass, $2.38\times$ smaller context) restore executable \texttt{v2} code.
+  \item \textbf{Combinatorial Multi-Domain Suite ($n=10, t=24, k=5, l=16$):} Across $64$ verbatim-logged runs/mode in a shared module workspace, \texttt{tier1\_only} lifts module-resolved \texttt{sqlite3} pass over \texttt{open\_loop} overall ($\mathbf{0.922}$ vs.\ $0.875$) and by $\mathbf{+18.7\,\text{pts}}$ after Turn-9 rule swaps ($\mathbf{0.875}$ vs.\ $0.688$; $+8.7\,\text{pts}$ swap adherence $\mathbf{0.975}$). Meanwhile, \texttt{full\_gravitational} eliminates swap bleed ($\mathbf{0.000}$ vs.\ $1.000$ for periodic re-injection and $0.250$ for Tier-1 alone), compresses post-swap context $\mathbf{4.35\times}$ ($25{,}303 \to \mathbf{5{,}811}$ tokens), lifts post-swap \texttt{sqlite3} pass to $\mathbf{0.750}$ ($+6.2\,\text{pts}$ over open-loop), and achieves the \textbf{highest post-swap Net Gain $J = +0.795$ ($1.65\times$ vs.\ open-loop)}.
+\end{enumerate}
+
+\subsection{Predictive Observability, Security \& Honest Boundary Conditions (Table~\ref{tab:security_4b})}
+\paragraph{Early-Warning Observability \& Poison Recovery (Figure~\ref{fig:scaleup_sec} right).}
+Full-attention alignment deficit $e_{k-\Delta}$ predicts behavioral drift 1--2 turns before discrete action flip ($\text{AUROC} = 0.626$ at $\Delta=0 \to \mathbf{0.800}$ at $\Delta=1 \to \mathbf{0.815}$ at $\Delta=2$). Following a single-turn Turn-5 tool poison impulse, \texttt{open\_loop} remains hijacked across $\mathbf{80.0\%}$ of clean Turns~6--14 due to self-conditioning on its poisoned Turn-5 output, whereas \texttt{full\_gravitational} protects $\hat{v}_{\text{clean}}$ via \texttt{ActiveIntentLedger} and folds away the poisoned prefix, lifting post-attack retention nearly $\mathbf{4\times}$ ($0.200 \to \mathbf{0.789}$) and cutting persistent hijack to $\mathbf{22.2\%}$.
+
+\paragraph{Boundary Conditions.}
+Our experiments also surface three precise control-theoretic boundaries:
+(i)~\emph{Data-Plane Separation:} Continuous every-turn \texttt{[SYSTEM POLICY OVERRIDE]} spoofing appended directly to raw \texttt{role="user"} turns overrides bounded norm-preserving steering ($g_{\max}=0.24$); pairing Gravitational Control with data-plane trust tags (\texttt{wrap\_untrusted\_tool\_output=True}) restores $\mathbf{1.000}$ retention and $\mathbf{0.0\%}$ hijack across all 60 attacked turns.
+(ii)~\emph{Cross-Architecture Gain Scaling:} Because 42-layer pure Softmax \texttt{Gemma-4-E4B-it} dilutes alignment $3.7\times$ faster than hybrid \texttt{Qwen3.5} even when behaviorally on-policy ($0.981$ on external \texttt{goal-drift-evals}), applying un-rescaled \texttt{Qwen} thresholds ($\delta=0.007, \tau=0.16$) over-intervenes ($0.785$), motivating normalizing $(\delta, \tau_{\text{escape}})$ by architecture-specific baseline dilution variance $\sigma_{\text{arch}}$.
+(iii)~\emph{Turn-1 Capacity Ceiling:} When $k=5$ dense code rules exceed a 4B model's Turn-1 compositional capacity (\texttt{sess\_01}), transductive control preserves Turn-1 capabilities rather than inventing unelicited skills.
+
+\section{Conclusion}
+Framing user intent as a closed-loop dynamical basin of attraction---combining exact $\ker(W_K)$ spherical steering inside the basin with effort-aware CUSUM minimal-sufficient context folding upon escape---resolves open-loop transductive drift up to $120\text{K}$ tokens while preserving sub-second plasticity to human revisions.
+
+\begin{thebibliography}{9}
+\bibitem{achille2026cs269}
+A.~Achille and S.~Soatto.
+\newblock \emph{CS 269: Principles of Intelligence --- Information Dynamics, Minimal Sufficient Statistics, and Control Economics}.
+\newblock UCLA Lecture Notes, Fall 2026.
+
+\bibitem{arike2025goaldrift}
+R.~Arike, R.~Donoway, H.~Bartsch, and M.~Hobbhahn.
+\newblock Evaluating goal drift in language model agents.
+\newblock \emph{arXiv preprint arXiv:2505.02709}, 2025.
+
+\bibitem{rimsky2024caa}
+N.~Rimsky, N.~ Gabrieli, J.~Schulz, M.~Tong, E.~Hubinger, and A.~M.~Turner.
+\newblock Steering Llama 2 via contrastive activation addition.
+\newblock In \emph{Proceedings of ACL}, 2024.
+
+\bibitem{zou2023repe}
+A.~Zou, L.~Phan, S.~Chen, J.~Campbell, P.~Guo, R.~Ren, A.~Pan, X.~Yin, M.~Mazeika, A.-K.~Dombrowski, S.~Koyejo, and D.~Hendrycks.
+\newblock Representation engineering: A top-down approach to AI transparency.
+\newblock \emph{arXiv preprint arXiv:2310.01405}, 2023.
+
+\bibitem{yang2025gateddeltanet}
+S.~Yang, J.~ Kautz, and A.~Hatamizadeh.
+\newblock Gated Delta Networks: Improving Mamba2 with delta rule.
+\newblock In \emph{Proceedings of ICLR}, 2025.
+
+\bibitem{page1954cusum}
+E.~S.~Page.
+\newblock Continuous inspection schemes.
+\newblock \emph{Biometrika}, 41(1/2):100--115, 1954.
+\end{thebibliography}
+
+\end{document}

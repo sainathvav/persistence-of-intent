@@ -1,0 +1,46 @@
+\section{Setup}
+\label{sec:setup}
+
+\paragraph{Chats.} The first user message gives a project tag, five rules to follow for the rest of the
+conversation, and the first task. Later messages are new tasks only. The 32 tasks are small Python functions of one
+list or string argument, each with two or three hand-checked unit tests and an empty-input call. Putting the rules in
+the first user message gives slightly higher compliance than the system prompt (+0.05) and the same memory
+measurements (rank correlation 0.95). Replies are sampled at temperature 0.8, up to 384 tokens, with thinking off and
+32-bit precision (\cref{app:rules} gives the prompt).
+
+\paragraph{Rules.}\label{sec:rules} We wrote 24 rules that vary in six properties, such as how exact their content
+is (from nothing to a verbatim string) and what triggers them. Seven minimal pairs differ in one property, for example
+``start every function with a docstring'' and ``start every docstring with the word Return''. An automatic checker
+marks each rule met, broken or not applicable. Twelve core rules are used throughout, and six held-out rules return
+only in the final comparison of policies. \Cref{tab:rules} in \cref{app:rules} lists all 24 rules.
+
+\begin{assumption}
+\textbf{Assumption.} Every rule has a cheap automatic check, like a linter. The instructors noted that such checks can
+be hard to write in general, and relaxing this assumption is future work.
+\end{assumption}
+
+\paragraph{Measures.} Compliance is the share of replies that meet a rule among those where it applies, averaged over
+(chat, rule) pairs. Under a control, the \emph{kept} reply enters the history. We also draw four replies per turn
+before any control acts, and their compliance is the model's \emph{own} rate. Following the course notes, a context
+$c$ helps produce a reply $y$ by the bits it saves relative to a reference context $A$,
+\begin{equation}
+  v_c(y) \;=\; \ell(y \mid A) - \ell(y \mid c),
+  \label{eq:effect}
+\end{equation}
+where $\ell$ is the code length, the negative $\log_2$ probability under the model. Saving $v$ bits divides the
+expected cost of finding $y$ by $2^v$. A rule's own effect compares the context with its line ($F$) to the context
+without it ($A$). Averaged over sampled replies this is a KL divergence, which we use for summaries. To split the
+effect between the memories, we swap states after the prompt (\cref{fig:contexts}). Context $G$ has the attention cache
+of $A$ and the recurrent state of $F$, and context $K$ the reverse. The fading-memory share is the Shapley value
+\citep{shapley1953} of the recurrent state, following earlier state transplants in hybrids \citep{zeng2026whoasks},
+\begin{equation}
+  \text{share} = \tfrac12\left(v_G + v_F - v_K\right) / v_F.
+  \label{eq:shapley}
+\end{equation}
+
+\paragraph{Compute and statistics.} We count the FLOPs of every model call a policy needs, per turn and relative to no
+control (3.35 TFLOPs per turn). Checkers, unit tests and the draws that only measure the own rate are not counted.
+Besides Qwen3.5-2B we use Qwen3.5-0.8B (same layout) and the attention-only Qwen3-1.7B \citep{qwen3report}, which also
+differs in data and tokenizer. Qwen3.5-4B only writes the start of a chat in one policy. We compare policies chat by
+chat with an exact sign test, and the appendix gives bootstrap intervals. Two uncontrolled runs with different seeds differ by at
+least 0.5 on about one in five (chat, rule) pairs, so we rely on paired comparisons (\cref{app:measures}).
